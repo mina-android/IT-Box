@@ -9,8 +9,15 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 
 ## [2.0.0] - 2026-12-24
 
-### Added (App Lock, Sequential Custody, Recent Searches & QR Suite)
-- **Version Bump (`pubspec.yaml`, `DatabaseHelper`, `BackupCryptoService`, `README.md`, `CLAUDE.md`)**: Bumped application version to **2.0.0+9** (consolidating all v1.2.1 changes under v2.0.0).
+### Added (App Lock, Sequential Custody, Recent Searches & QR Code Scanner Suite)
+- **Version Bump (`pubspec.yaml`, `DatabaseHelper`, `BackupCryptoService`, `README.md`, `CLAUDE.md`)**: Bumped application version to **2.0.0+9** (consolidating all changes since `v1.2.0` under `v2.0.0`).
+- **QR Code Scanner Suite (`QrPayloadService`, `BarcodeScannerScreen`, `CustodyPdfService`, `WifiNetworkFormScreen`, all 7 Inventory Forms)**:
+  - Added `lib/services/qr_payload_service.dart` classifying scanned strings into typed `CustodyQrPayload` (`itbox://custody/<docNumber>`, sequential `CUS-0001`, and legacy `CUST-...`), `WifiQrPayload` (`WIFI:S:...;T:...;P:...;H:...;;` with full unescaping), and `AssetQrPayload` fallbacks, covered by `test/qr_payload_service_test.dart`.
+  - Upgraded `BarcodeScannerScreen` into an actionable **Asset Lookup Hub** with **Edit Asset** for known hardware, and **Register New Asset** (7-category picker pre-filling `initialCode`) + **Copy Code** for unknown codes.
+  - Wired `BarcodeScannerScreen(returnCodeOnly: true)` as a trailing QR scan button and added optional `initialCode` support across `LaptopFormScreen`, `NetworkDeviceFormScreen`, `MiFiFormScreen` (tag & number), `AccessPointFormScreen`, `PrinterFormScreen`, `ElectronicFormScreen`, and `OtherDeviceFormScreen`.
+  - Added `_WifiQrPreviewSheet` with masked `credentialFont()` password reveal + 30-second auto-obscure timer, duplicate SSID detection across `wifi_networks`, `network_devices`, and `mifis` (with **View / Edit** jump), **Copy Password**, and **Save to Wi-Fi Vault** (`initialSsid` / `initialPassword` pre-fill).
+  - Embedded a compact `itbox://custody/<documentNumber>` verification QR code in the footer of generated Custody Slip PDFs and added a **Verified Custody Slip** scan bottom sheet with **Open Record** (`CustodyDocumentsScreen`) and **View PDF** (`DocumentViewerScreen` / `ensureCustodyPdfFile`).
+- **README Cleanup**: Removed the Frequently Asked Questions section and navigation link from `README.md` to match `README_TEMPLATE.md`.
 
 ### Fixed (7-Point Speed, Autofill, Spacing, Keyboard Focus & Custody Numbering Pass)
 - **Android Autofill Disabled App-Wide (`MainActivity.kt`, `selection_bottom_bar.dart`, `technical_components.dart`)**:
@@ -139,17 +146,6 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ---
 
 ## [1.2.0] - 2026-11-25
-
-### Added (QR Code Scanner Suite — Dashboard Shortcut, Asset Hub, Scan-to-Fill, Wi-Fi Importer & Custody Verification)
-- **QR Payload Router (`QrPayloadService`)**: Added `lib/services/qr_payload_service.dart` classifying scanned strings into typed `CustodyQrPayload` (`itbox://custody/<docNumber>` & standalone `CUST-...`), `WifiQrPayload` (`WIFI:S:...;T:...;P:...;H:...;;` with full unescaping), and `AssetQrPayload` fallbacks, covered by `test/qr_payload_service_test.dart`.
-- **Dashboard Quick Scan Shortcut (`DashboardScreen`)**: Added a top-right QR scanner `FintechCircleButton` in `DashboardScreen`'s `FintechAppBar`.
-- **Actionable Asset Lookup Hub (`BarcodeScannerScreen`)**: Upgraded asset scan results to display full metadata with **Edit Asset** for known hardware, and **Register New Asset** (7-category picker pre-filling `initialCode`) + **Copy Code** for unknown codes.
-- **Scan-to-Fill in All 7 Inventory Forms**: Wired `BarcodeScannerScreen(returnCodeOnly: true)` as a trailing QR scan button and added optional `initialCode` support across `LaptopFormScreen`, `NetworkDeviceFormScreen`, `MiFiFormScreen` (tag & number), `AccessPointFormScreen`, `PrinterFormScreen`, `ElectronicFormScreen`, and `OtherDeviceFormScreen`.
-- **Wi-Fi QR Code Importer (`BarcodeScannerScreen`, `WifiNetworkFormScreen`)**: Added `_WifiQrPreviewSheet` with masked `credentialFont()` password reveal + 30-second auto-obscure timer, duplicate SSID detection across `wifi_networks`, `network_devices`, and `mifis` (with **View / Edit** jump), **Copy Password**, and **Save to Wi-Fi Vault** (`initialSsid` / `initialPassword` pre-fill).
-- **Custody Document Verification & Quick Recall (`CustodyPdfService`, `BarcodeScannerScreen`)**: Embedded a compact `itbox://custody/<documentNumber>` verification QR code in the footer of generated Custody Slip PDFs and added a **Verified Custody Slip** scan bottom sheet with **Open Record** (`CustodyDocumentsScreen`) and **View PDF** (`DocumentViewerScreen` / `ensureCustodyPdfFile`).
-
-### Changed
-- **README**: Removed the Frequently Asked Questions section and navigation link from `README.md` to match `README_TEMPLATE.md`.
 
 ### Added (Borrow Notes, Ticket Reminders, Multi-Table Excel & Deep Search Navigation)
 - **Version Bump (`pubspec.yaml`, `DatabaseHelper`, `BackupCryptoService`, `SettingsScreen`)**: Bumped application version to **1.2.0+7**.
