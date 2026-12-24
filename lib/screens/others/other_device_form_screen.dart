@@ -1,5 +1,5 @@
 // lib/screens/others/other_device_form_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../database/database_helper.dart';
 import '../../models/other_device.dart';
 import '../../utils/haptics.dart';
@@ -7,7 +7,8 @@ import '../../widgets/common_widgets.dart';
 
 class OtherDeviceFormScreen extends StatefulWidget {
   final OtherDevice? device;
-  const OtherDeviceFormScreen({super.key, this.device});
+  final String? initialCode;
+  const OtherDeviceFormScreen({super.key, this.device, this.initialCode});
 
   @override
   State<OtherDeviceFormScreen> createState() => _OtherDeviceFormScreenState();
@@ -28,7 +29,8 @@ class _OtherDeviceFormScreenState extends State<OtherDeviceFormScreen> {
   void initState() {
     super.initState();
     _typeCtrl = TextEditingController(text: widget.device?.deviceType ?? '');
-    _nameCtrl = TextEditingController(text: widget.device?.deviceName ?? '');
+    _nameCtrl = TextEditingController(
+        text: widget.device?.deviceName ?? widget.initialCode ?? '');
     _modelCtrl = TextEditingController(text: widget.device?.model ?? '');
     _notesCtrl = TextEditingController(text: widget.device?.notes ?? '');
   }
@@ -99,7 +101,7 @@ class _OtherDeviceFormScreenState extends State<OtherDeviceFormScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: FintechAppBar(
+      appBar: TechnicalAppBar(
         title: isEdit ? 'Edit Hardware' : 'Add New Hardware',
         subtitle: isEdit ? 'Update specifications and details' : 'Register misc hardware into inventory',
       ),
@@ -114,8 +116,8 @@ class _OtherDeviceFormScreenState extends State<OtherDeviceFormScreen> {
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(18, 12, 18, 40),
               children: [
-                const SectionLabel('DEVICE SPECIFICATIONS'),
-                FintechGroupedCard(
+                const SectionLabel('Device specifications'),
+                TechnicalSectionCard(
                   children: [
                     AppTextField(
                       controller: _typeCtrl,
@@ -148,8 +150,8 @@ class _OtherDeviceFormScreenState extends State<OtherDeviceFormScreen> {
                   ],
                 ),
                 const SizedBox(height: 20),
-                const SectionLabel('ADDITIONAL DETAILS & NOTES'),
-                FintechGroupedCard(
+                const SectionLabel('Additional details & notes'),
+                TechnicalSectionCard(
                   children: [
                     AppTextField(
                       controller: _notesCtrl,
@@ -166,15 +168,18 @@ class _OtherDeviceFormScreenState extends State<OtherDeviceFormScreen> {
                 ElevatedButton.icon(
                   onPressed: _saving ? null : _save,
                   icon: _saving
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Theme.of(context).colorScheme.onPrimary,
+                          ),
                         )
                       : const Icon(Icons.check_rounded, size: 20),
                   label: Text(
                     isEdit ? 'Save Changes' : 'Add to Inventory',
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                    style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 16),
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: theme.colorScheme.primary,

@@ -1,10 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../database/database_helper.dart';
 import '../../models/bill.dart';
 import '../../services/currency_service.dart';
 import '../../widgets/common_widgets.dart';
-
-const Color _billColor = Color(0xFF8B5CF6);
 
 class BillFormScreen extends StatefulWidget {
   final Bill? bill;
@@ -67,7 +65,7 @@ class _BillFormScreenState extends State<BillFormScreen> {
       if (!mounted) {
         return;
       }
-      showSnack(context, 'Bill saved successfully!');
+      showSnack(context, 'Bill saved');
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) {
@@ -86,7 +84,7 @@ class _BillFormScreenState extends State<BillFormScreen> {
     final isEdit = widget.bill != null;
 
     return Scaffold(
-      appBar: FintechAppBar(
+      appBar: TechnicalAppBar(
         title: isEdit ? 'Edit Bill' : 'Add Bill',
       ),
       body: GestureDetector(
@@ -101,10 +99,10 @@ class _BillFormScreenState extends State<BillFormScreen> {
                   ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 40),
               children: [
-                const SectionLabel('BILL CATEGORY'),
-                FintechGroupedCard(
+                const SectionLabel('Bill category'),
+                TechnicalSectionCard(
                   children: [
-                    FintechDropdown<String>(
+                    TechnicalDropdown<String>(
                       labelText: 'Bill Type / Line',
                       prefixIcon: const Icon(Icons.category_rounded, size: 20),
                       value: _category,
@@ -124,8 +122,8 @@ class _BillFormScreenState extends State<BillFormScreen> {
                   ],
                 ),
 
-                const SectionLabel('ACCOUNT & COST'),
-                FintechGroupedCard(
+                const SectionLabel('Account & cost'),
+                TechnicalSectionCard(
                   children: [
                     AppTextField(
                       controller: _price,
@@ -139,10 +137,10 @@ class _BillFormScreenState extends State<BillFormScreen> {
                             widthFactor: 1,
                             child: Text(
                               CurrencyService().currency,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
                                 fontSize: 15,
-                                color: _billColor,
+                                color: Theme.of(context).colorScheme.primary,
                               ),
                             ),
                           ),
@@ -193,30 +191,23 @@ class _BillFormScreenState extends State<BillFormScreen> {
                 const SizedBox(height: 16),
                 SizedBox(
                   height: 52,
-                  child: FilledButton.icon(
+                  child: ElevatedButton.icon(
                     onPressed: _saving ? null : _save,
                     icon: _saving
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 20,
                             height: 20,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Colors.white,
+                              color: Theme.of(context).colorScheme.onPrimary,
                             ),
                           )
                         : const Icon(Icons.check_circle_outline_rounded, size: 20),
                     label: Text(
                       isEdit ? 'Update Bill' : 'Save Bill',
                       style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.2,
-                      ),
-                    ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _billColor,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ),

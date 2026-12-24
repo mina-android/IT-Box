@@ -1,6 +1,5 @@
-import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../database/database_helper.dart';
@@ -70,8 +69,6 @@ class _DataHubScreenState extends State<DataHubScreen> {
               controller: passCtrl,
               obscureText: true,
               autofocus: true,
-              enableSuggestions: false,
-              autocorrect: false,
               decoration: const InputDecoration(
                 labelText: 'Passphrase *',
                 prefixIcon: Icon(Icons.key_rounded),
@@ -101,21 +98,17 @@ class _DataHubScreenState extends State<DataHubScreen> {
         }
       }
 
-      final json = await _db.exportJson(
-        passphrase: passphrase,
-        includeVaultBinaries: true,
+      final artifact = await _db.exportBackupArtifact(
+        password: passphrase,
+        includeAttachments: true,
+        namePrefix: 'itbox_backup',
       );
-      final ts = DateTime.now()
-          .toString()
-          .replaceAll(RegExp(r'[: .]'), '-')
-          .substring(0, 19);
-      final fileName = encrypt ? 'itbox_backup_$ts.itbox.enc' : 'itbox_backup_$ts.json';
 
       final saveUri = await FilePickerPlatform.instance.saveFile(
-        dialogTitle: 'Save Backup',
-        fileName: fileName,
-        bytes: utf8.encode(json),
-        mimeType: encrypt ? 'application/octet-stream' : 'application/json',
+        dialogTitle: 'Save backup',
+        fileName: artifact.fileName,
+        bytes: artifact.bytes,
+        mimeType: artifact.mimeType,
       );
       final outputPath = saveUri?.toString();
 
@@ -135,7 +128,7 @@ class _DataHubScreenState extends State<DataHubScreen> {
 
   // ── Selective Backup Sheet ────────────────────────────────────
   void _showSelectiveBackupSheet() {
-    showFintechBottomSheet(
+    showTechnicalBottomSheet(
       context: context,
       title: 'Selective Backup',
       subtitle: 'Choose specific tables & documents to export',
@@ -154,70 +147,79 @@ class _DataHubScreenState extends State<DataHubScreen> {
     try {
       final result = await FilePickerPlatform.instance.pickFiles(
         type: FileType.custom,
-        allowedExtensions: ['json', 'enc'],
+        allowedExtensions: ['zip', 'enc', 'json'],
       );
       if (result.isEmpty || !mounted) {
         return;
       }
-      final rawStr = utf8.decode(await result.first.readAsBytes());
+      final rawBytes = await result.first.readAsBytes();
       if (!mounted) {
         return;
       }
 
-      var summary = await _db.inspectBackupJson(rawStr);
+      var preview = await _db.inspectBackupBytes(rawBytes);
       String? passphrase;
 
-      if (summary.isEncrypted && !summary.isValid) {
+      if (preview.errorMessage == 'PASSWORD_REQUIRED') {
         if (!mounted) {
           return;
         }
         final passCtrl = TextEditingController();
-        final okPass = await showDialog<bool>(
+        final okPass = await showTechnicalDialog<bool>(
           context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Encrypted Backup Detected'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Please enter the passphrase used to encrypt this backup:'),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: passCtrl,
-                  obscureText: true,
-                  autofocus: true,
-                  enableSuggestions: false,
-                  autocorrect: false,
-                  decoration: const InputDecoration(
-                    labelText: 'Passphrase',
-                    prefixIcon: Icon(Icons.lock_rounded),
-                  ),
+          title: 'Encrypted backup',
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Enter the passphrase used to encrypt this backup:'),
+              const SizedBox(height: 12),
+              AppTextField(
+                controller: passCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Passphrase',
+                  prefixIcon: Icon(Icons.lock_outline_rounded),
                 ),
-              ],
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Unlock')),
+              ),
             ],
           ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Unlock')),
+          ],
         );
         passphrase = passCtrl.text.trim();
         Future.delayed(const Duration(milliseconds: 350), passCtrl.dispose);
         if (okPass != true || !mounted) {
           return;
         }
-        summary = await _db.inspectBackupJson(rawStr, passphrase: passphrase);
+        preview = await _db.inspectBackupBytes(rawBytes, passphrase: passphrase);
       }
 
       if (!mounted) {
         return;
       }
-      if (!summary.isValid) {
-        showSnack(context, summary.validationError ?? 'Invalid backup file.', error: true);
+      if (!preview.isValid) {
+        showSnack(context, preview.errorMessage ?? 'Invalid backup file.', error: true);
         return;
       }
 
-      _showRestoreModeSheet(rawStr, summary, passphrase);
+      final summary = BackupManifestSummary(
+        schemaVersion: preview.schemaVersion,
+        appVersion: '',
+        exportedAt: preview.exportedAt ?? '',
+        companyName: preview.companyName,
+        tableCounts: preview.tableCounts,
+        hasLogo: false,
+        hasThemePrefs: true,
+        embeddedVaultFilesCount: preview.attachmentCounts['vault'] ?? 0,
+        embeddedReceiptFilesCount: preview.attachmentCounts['receipts'] ?? 0,
+        isValid: preview.isValid,
+        isEncrypted: passphrase != null && passphrase.isNotEmpty,
+        validationError: preview.warnings.isNotEmpty ? preview.warnings.join(' • ') : null,
+      );
+      _showRestoreModeSheet(rawBytes, summary, passphrase);
     } catch (e) {
       if (!mounted) {
         return;
@@ -227,14 +229,14 @@ class _DataHubScreenState extends State<DataHubScreen> {
   }
 
   void _showRestoreModeSheet(
-    String rawStr,
+    List<int> rawBytes,
     BackupManifestSummary summary,
     String? passphrase,
   ) {
     final cs = Theme.of(context).colorScheme;
     final totalRecords = summary.tableCounts.values.fold<int>(0, (a, b) => a + b);
 
-    showFintechBottomSheet(
+    showTechnicalBottomSheet(
       context: context,
       title: 'Choose Restore Mode',
       subtitle:
@@ -263,12 +265,12 @@ class _DataHubScreenState extends State<DataHubScreen> {
             ),
             tileColor: cs.primaryContainer.withValues(alpha: 0.25),
             leading: Icon(Icons.checklist_rounded, color: cs.primary, size: 28),
-            title: const Text('Selective Restore', style: TextStyle(fontWeight: FontWeight.w700)),
+            title: const Text('Selective Restore', style: TextStyle(fontWeight: FontWeight.w500)),
             subtitle: const Text('Pick specific tables to restore while keeping other data'),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () {
               Navigator.pop(context);
-              showFintechBottomSheet(
+              showTechnicalBottomSheet(
                 context: context,
                 title: 'Selective Restore',
                 subtitle: 'Dependent prerequisite tables are auto-selected',
@@ -276,9 +278,9 @@ class _DataHubScreenState extends State<DataHubScreen> {
                   summary: summary,
                   onConfirm: (selectedTables) async {
                     final snap = await _db.createPreRestoreSnapshot();
-                    await _db.importJsonSelective(
-                      rawStr,
-                      selectedTables,
+                    await _db.restoreFromBackupBytes(
+                      rawBytes,
+                      selectedTables: selectedTables,
                       passphrase: passphrase,
                       restorePrefs: false,
                     );
@@ -303,52 +305,63 @@ class _DataHubScreenState extends State<DataHubScreen> {
             ),
             tileColor: cs.errorContainer.withValues(alpha: 0.2),
             leading: Icon(Icons.restore_outlined, color: cs.error, size: 28),
-            title: const Text('Full Restore', style: TextStyle(fontWeight: FontWeight.w700)),
+            title: const Text('Full Restore', style: TextStyle(fontWeight: FontWeight.w500)),
             subtitle: const Text('Replace all tables, branding, and preferences'),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () async {
               Navigator.pop(context);
-              final shouldRestore = await showDialog<bool>(
+              final shouldRestore = await showTechnicalDialog<bool>(
                 context: context,
-                builder: (ctx) => AlertDialog(
-                  title: const Text('Confirm Full Restore'),
-                  content: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Organization: ${summary.companyName.isNotEmpty ? summary.companyName : "IT Box"}'),
-                      Text('Exported: ${summary.exportedAt}'),
-                      Text('Schema Version: v${summary.schemaVersion}'),
-                      Text('Total Records: $totalRecords across ${summary.tableCounts.length} tables'),
-                      if (summary.embeddedVaultFilesCount > 0)
-                        Text('Embedded Vault Files: ${summary.embeddedVaultFilesCount}'),
-                      if (summary.embeddedReceiptFilesCount > 0)
-                        Text('Embedded Receipt Files: ${summary.embeddedReceiptFilesCount}'),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'WARNING: This will replace ALL existing data with the contents of this backup file.',
-                        style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                title: 'Confirm full restore',
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Organization: ${summary.companyName.isNotEmpty ? summary.companyName : "IT Box"}'),
+                    if (summary.exportedAt.isNotEmpty) Text('Exported: ${summary.exportedAt}'),
+                    Text('Schema version: v${summary.schemaVersion}'),
+                    Text('Total records: $totalRecords across ${summary.tableCounts.length} tables'),
+                    if (summary.embeddedVaultFilesCount > 0)
+                      Text('Vault files: ${summary.embeddedVaultFilesCount}'),
+                    if (summary.embeddedReceiptFilesCount > 0)
+                      Text('Receipt files: ${summary.embeddedReceiptFilesCount}'),
+                    if (summary.validationError != null && summary.validationError!.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        summary.validationError!,
+                        style: TextStyle(color: TechnicalPalette.of(context).caution, fontSize: 12),
                       ),
                     ],
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(ctx, false),
-                      child: const Text('Cancel'),
-                    ),
-                    FilledButton(
-                      style: FilledButton.styleFrom(backgroundColor: Colors.red),
-                      onPressed: () => Navigator.pop(ctx, true),
-                      child: const Text('Replace All Data'),
+                    const SizedBox(height: 12),
+                    Text(
+                      'This will replace all existing data with the contents of this backup.',
+                      style: TextStyle(
+                        color: TechnicalPalette.of(context).negative,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ],
                 ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: const Text('Cancel'),
+                  ),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: TechnicalPalette.of(context).negative,
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: () => Navigator.pop(context, true),
+                    child: const Text('Replace all'),
+                  ),
+                ],
               );
               if (shouldRestore != true || !mounted) {
                 return;
               }
               final snap = await _db.createPreRestoreSnapshot();
-              await _db.importJson(rawStr, passphrase: passphrase);
+              await _db.restoreFromBackupBytes(rawBytes, passphrase: passphrase);
               if (!mounted) {
                 return;
               }
@@ -356,7 +369,7 @@ class _DataHubScreenState extends State<DataHubScreen> {
                 _lastPreRestoreSnapshotPath = snap;
                 _canUndoRestore = snap != null;
               });
-              showSnack(context, 'Database restored successfully ($totalRecords records)');
+              showSnack(context, 'Database restored ($totalRecords records)');
             },
           ),
         ],
@@ -502,7 +515,7 @@ class _DataHubScreenState extends State<DataHubScreen> {
   Future<void> _exportCatalogTable() async {
     final defs = _catalogDefs;
     final selected = <int>{};
-    final pickedIndices = await showFintechBottomSheet<List<int>>(
+    final pickedIndices = await showTechnicalBottomSheet<List<int>>(
       context: context,
       title: 'Export Tables to Excel',
       subtitle: 'Select one or more categories to export (.xlsx)',
@@ -519,7 +532,7 @@ class _DataHubScreenState extends State<DataHubScreen> {
                     '${selected.length} of ${defs.length} selected',
                     style: TextStyle(
                       fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w500,
                       color: Theme.of(ctx).colorScheme.onSurface.withValues(alpha: 0.65),
                     ),
                   ),
@@ -563,7 +576,7 @@ class _DataHubScreenState extends State<DataHubScreen> {
                     ),
                     title: Text(
                       defs[i].$1,
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                      style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13.5),
                     ),
                   ),
                 ),
@@ -795,7 +808,7 @@ class _DataHubScreenState extends State<DataHubScreen> {
         builder: (ctx, setS) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
           title: const Text('Export Expenses',
-              style: TextStyle(fontWeight: FontWeight.w800)),
+              style: TextStyle(fontWeight: FontWeight.w600)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -807,11 +820,12 @@ class _DataHubScreenState extends State<DataHubScreen> {
                 Icons.calendar_today_outlined,
                 'From: ${DateFormat('dd MMM yyyy').format(fromDate)}',
                 () async {
-                  final p = await showDatePicker(
+                  final p = await showTechnicalDatePickerSheet(
                     context: ctx,
                     initialDate: fromDate,
                     firstDate: DateTime(2020),
                     lastDate: DateTime.now(),
+                    title: 'From date',
                   );
                   if (p != null) {
                     setS(() => fromDate = p);
@@ -824,11 +838,12 @@ class _DataHubScreenState extends State<DataHubScreen> {
                 Icons.event_available_outlined,
                 'To: ${DateFormat('dd MMM yyyy').format(toDate)}',
                 () async {
-                  final p = await showDatePicker(
+                  final p = await showTechnicalDatePickerSheet(
                     context: ctx,
                     initialDate: toDate,
                     firstDate: fromDate,
                     lastDate: DateTime.now(),
+                    title: 'To date',
                   );
                   if (p != null) {
                     setS(() => toDate = p);
@@ -881,7 +896,7 @@ class _DataHubScreenState extends State<DataHubScreen> {
     final allYears = {...years, DateTime.now().year}.toList()
       ..sort((a, b) => b.compareTo(a));
 
-    final selectedPeriod = await showFintechBottomSheet<int?>(
+    final selectedPeriod = await showTechnicalBottomSheet<int?>(
       context: context,
       title: 'Executive Financial Report (PDF)',
       subtitle: 'Choose a fiscal year or full catalog history',
@@ -894,19 +909,19 @@ class _DataHubScreenState extends State<DataHubScreen> {
               color: Theme.of(context).colorScheme.primary,
               size: 36,
             ),
-            title: const Text('All Time (Full Catalog)', style: TextStyle(fontWeight: FontWeight.w700)),
+            title: const Text('All Time (Full Catalog)', style: TextStyle(fontWeight: FontWeight.w500)),
             trailing: const Icon(Icons.picture_as_pdf_outlined, size: 18),
             onTap: () => Navigator.pop(context, -1),
           ),
           const Divider(height: 1),
           for (final y in allYears)
             ListTile(
-              leading: const IconBox(
+              leading: IconBox(
                 icon: Icons.calendar_month_rounded,
-                color: Color(0xFFE11D48),
+                color: TechnicalPalette.of(context).textSecondary,
                 size: 36,
               ),
-              title: Text('Year $y', style: const TextStyle(fontWeight: FontWeight.w700)),
+              title: Text('Year $y', style: const TextStyle(fontWeight: FontWeight.w500)),
               trailing: const Icon(Icons.picture_as_pdf_outlined, size: 18),
               onTap: () => Navigator.pop(context, y),
             ),
@@ -1073,7 +1088,7 @@ class _DataHubScreenState extends State<DataHubScreen> {
   ];
 
   Future<void> _importInventory() async {
-    final picked = await showFintechBottomSheet<int>(
+    final picked = await showTechnicalBottomSheet<int>(
       context: context,
       title: 'Select Category to Import',
       subtitle: 'Pick an Excel (.xlsx) file exported from IT Box or a template',
@@ -1093,7 +1108,7 @@ class _DataHubScreenState extends State<DataHubScreen> {
             ),
             title: Text(
               _importDefs[i].$1,
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+              style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
             ),
             trailing: const Icon(Icons.upload_file_outlined, size: 18),
             onTap: () => Navigator.pop(ctx, i),
@@ -1117,7 +1132,7 @@ class _DataHubScreenState extends State<DataHubScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text('Import Mode', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text('Import Mode', style: TextStyle(fontWeight: FontWeight.w600)),
         content: const Text(
             'Do you want to append new rows or overwrite existing records in this category?'),
         actions: [
@@ -1131,7 +1146,10 @@ class _DataHubScreenState extends State<DataHubScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, 'replace'),
-            style: FilledButton.styleFrom(backgroundColor: Colors.orange),
+            style: FilledButton.styleFrom(
+              backgroundColor: TechnicalPalette.of(ctx).caution,
+              foregroundColor: Colors.white,
+            ),
             child: const Text('Replace All'),
           ),
         ],
@@ -1156,7 +1174,7 @@ class _DataHubScreenState extends State<DataHubScreen> {
         message:
             'This will permanently delete all $existingCount existing $categoryName record${existingCount == 1 ? '' : 's'} and replace them with rows from the Excel sheet.\n\nAre you sure you want to proceed?',
         confirmText: 'Replace $existingCount Records',
-        confirmColor: Colors.red,
+        confirmColor: TechnicalPalette.of(context).negative,
       );
       if (!confirmed || !mounted) {
         return;
@@ -1214,7 +1232,7 @@ class _DataHubScreenState extends State<DataHubScreen> {
         ),
       );
     } else {
-      showSnack(context, '✓ ${result.summary}');
+      showSnack(context, result.summary);
     }
   }
 
@@ -1228,7 +1246,7 @@ class _DataHubScreenState extends State<DataHubScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text('Import Expenses', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text('Import Expenses', style: TextStyle(fontWeight: FontWeight.w600)),
         content: const Text(
             'Append new expenses or replace all existing expense ledger records?'),
         actions: [
@@ -1242,7 +1260,10 @@ class _DataHubScreenState extends State<DataHubScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, 'replace'),
-            style: FilledButton.styleFrom(backgroundColor: Colors.orange),
+            style: FilledButton.styleFrom(
+              backgroundColor: TechnicalPalette.of(ctx).caution,
+              foregroundColor: Colors.white,
+            ),
             child: const Text('Replace All'),
           ),
         ],
@@ -1264,7 +1285,7 @@ class _DataHubScreenState extends State<DataHubScreen> {
         message:
             'This will permanently delete all $existingCount existing expense record${existingCount == 1 ? '' : 's'} and replace them with rows from the Excel sheet.\n\nAre you sure you want to proceed?',
         confirmText: 'Replace $existingCount Expenses',
-        confirmColor: Colors.red,
+        confirmColor: TechnicalPalette.of(context).negative,
       );
       if (!confirmed || !mounted) {
         return;
@@ -1285,7 +1306,7 @@ class _DataHubScreenState extends State<DataHubScreen> {
     if (!mounted) {
       return;
     }
-    showSnack(context, '✓ ${result.summary}');
+    showSnack(context, result.summary);
   }
 
   Future<void> _downloadTemplate(int index) async {
@@ -1335,7 +1356,7 @@ class _DataHubScreenState extends State<DataHubScreen> {
 
   void _showTemplatesSheet() {
     final defs = _catalogDefs;
-    showFintechBottomSheet(
+    showTechnicalBottomSheet(
       context: context,
       title: 'Download Excel Import Template',
       subtitle: 'Pre-formatted spreadsheets with headers and sample data',
@@ -1350,18 +1371,18 @@ class _DataHubScreenState extends State<DataHubScreen> {
             dense: true,
             leading: IconBox(
               icon: defs[i].$3,
-              color: const Color(0xFF10B981),
+              color: TechnicalPalette.of(ctx).textSecondary,
               size: 36,
             ),
             title: Text(
               defs[i].$1,
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+              style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
             ),
             subtitle: Text(
               '${defs[i].$4.length} columns: ${defs[i].$4.take(3).join(', ')}...',
               style: const TextStyle(fontSize: 11),
             ),
-            trailing: const Icon(Icons.download_rounded, size: 20, color: Color(0xFF10B981)),
+            trailing: Icon(Icons.download_rounded, size: 20, color: TechnicalPalette.of(ctx).textSecondary),
             onTap: () {
               Navigator.pop(ctx);
               _downloadTemplate(i);
@@ -1374,10 +1395,10 @@ class _DataHubScreenState extends State<DataHubScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final p = TechnicalPalette.of(context);
 
     return Scaffold(
-      appBar: const FintechAppBar(
+      appBar: const TechnicalAppBar(
         title: 'Data Hub & Backups',
       ),
       body: ListView(
@@ -1388,13 +1409,13 @@ class _DataHubScreenState extends State<DataHubScreen> {
               margin: const EdgeInsets.only(bottom: 14),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: Colors.amber.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.amber.withValues(alpha: 0.45)),
+                color: p.caution.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: p.caution.withValues(alpha: 0.45)),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.undo_rounded, color: Colors.amber),
+                  Icon(Icons.undo_rounded, color: p.caution),
                   const SizedBox(width: 10),
                   const Expanded(
                     child: Text(
@@ -1404,7 +1425,7 @@ class _DataHubScreenState extends State<DataHubScreen> {
                   ),
                   TextButton(
                     onPressed: _undoLastRestore,
-                    child: const Text('UNDO', style: TextStyle(fontWeight: FontWeight.w800)),
+                    child: const Text('UNDO', style: TextStyle(fontWeight: FontWeight.w600)),
                   ),
                 ],
               ),
@@ -1412,19 +1433,18 @@ class _DataHubScreenState extends State<DataHubScreen> {
           ],
 
           // ── Daily Auto-Backup (Expensy-ported SAF + WorkManager) ──
-          const SectionLabel('AUTOMATIC SCHEDULED BACKUP'),
+          const SectionLabel('Automatic scheduled backup'),
           const _AutoBackupSection(),
-          const SizedBox(height: 18),
 
           // ── Templates Section ──────────────────────────────────
-          const SectionLabel('EXCEL IMPORT TEMPLATES'),
-          FintechGroupedCard(
+          const SectionLabel('Excel import templates'),
+          TechnicalSectionCard(
             title: 'Data Ingestion Templates',
             icon: Icons.file_download_outlined,
             children: [
               _SettingActionTile(
                 icon: Icons.table_view_rounded,
-                color: const Color(0xFF10B981),
+                color: p.textSecondary,
                 title: 'Download Category Templates (.xlsx)',
                 subtitle:
                     'Generate pre-formatted Excel spreadsheets for any data category',
@@ -1432,26 +1452,24 @@ class _DataHubScreenState extends State<DataHubScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 18),
-
           // ── Data Storage & Backups ─────────────────────────────
-          const SectionLabel('MANUAL BACKUP & RESTORE'),
-          FintechGroupedCard(
+          const SectionLabel('Manual backup & restore'),
+          TechnicalSectionCard(
             title: 'Local Database Vault',
             icon: Icons.sd_card_outlined,
             children: [
               _SettingActionTile(
                 icon: Icons.save_alt_rounded,
-                color: theme.colorScheme.primary,
+                color: p.textPrimary,
                 title: 'Create Full Backup Snapshot',
                 subtitle:
-                    'Export encrypted (.itbox.enc) or JSON snapshot of all 23 tables & Vault files',
+                    'Export encrypted (.enc) or archive (.zip) snapshot of all 23 tables & Vault files',
                 onTap: _backup,
               ),
               const Divider(height: 16),
               _SettingActionTile(
                 icon: Icons.checklist_rounded,
-                color: const Color(0xFF0EA5E9),
+                color: p.textSecondary,
                 title: 'Selective Backup',
                 subtitle: 'Choose specific tables and documents to back up',
                 onTap: _showSelectiveBackupSheet,
@@ -1459,25 +1477,23 @@ class _DataHubScreenState extends State<DataHubScreen> {
               const Divider(height: 16),
               _SettingActionTile(
                 icon: Icons.settings_backup_restore_rounded,
-                color: Colors.orange,
+                color: p.caution,
                 title: 'Restore Database',
                 subtitle:
-                    'Full or selective restore from .json / .itbox.enc backup with Undo support',
+                    'Full or selective restore from .zip / .enc / .json backup with Undo support',
                 onTap: _restore,
               ),
             ],
           ),
-          const SizedBox(height: 18),
-
           // ── Export & Integrations ──────────────────────────────
-          const SectionLabel('DATA EXPORT & INTEGRATIONS'),
-          FintechGroupedCard(
+          const SectionLabel('Data export & integrations'),
+          TechnicalSectionCard(
             title: 'Spreadsheets & PDF Reports',
             icon: Icons.table_chart_outlined,
             children: [
               _SettingActionTile(
                 icon: Icons.table_view_rounded,
-                color: Colors.teal,
+                color: p.textSecondary,
                 title: 'Export Category Table (.xlsx)',
                 subtitle:
                     'Export all records from any category into a formatted Excel sheet',
@@ -1486,7 +1502,7 @@ class _DataHubScreenState extends State<DataHubScreen> {
               const Divider(height: 16),
               _SettingActionTile(
                 icon: Icons.receipt_long_rounded,
-                color: const Color(0xFF10B981),
+                color: p.textSecondary,
                 title: 'Export Expenses by Timeframe (.xlsx)',
                 subtitle:
                     'Filter expenditure records by date into an Excel financial ledger',
@@ -1495,7 +1511,7 @@ class _DataHubScreenState extends State<DataHubScreen> {
               const Divider(height: 16),
               _SettingActionTile(
                 icon: Icons.picture_as_pdf_rounded,
-                color: const Color(0xFFE11D48),
+                color: p.textSecondary,
                 title: 'Executive Financial Report (PDF)',
                 subtitle:
                     'Generate branded executive PDF summary of expenses, bills & subscriptions',
@@ -1504,7 +1520,7 @@ class _DataHubScreenState extends State<DataHubScreen> {
               const Divider(height: 16),
               _SettingActionTile(
                 icon: Icons.assignment_turned_in_rounded,
-                color: Colors.indigo,
+                color: p.textSecondary,
                 title: 'Bulk Laptop Custody Slips (PDF)',
                 subtitle:
                     'Generate consolidated multi-page PDF custody slips for selected laptops',
@@ -1513,7 +1529,7 @@ class _DataHubScreenState extends State<DataHubScreen> {
               const Divider(height: 16),
               _SettingActionTile(
                 icon: Icons.analytics_outlined,
-                color: const Color(0xFF6366F1),
+                color: p.textSecondary,
                 title: 'Executive Health Infographic (PDF)',
                 subtitle:
                     'Full executive health and hardware fleet summary report',
@@ -1521,17 +1537,15 @@ class _DataHubScreenState extends State<DataHubScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 18),
-
           // ── Data Ingestion / Import ────────────────────────────
-          const SectionLabel('DATA INGESTION / IMPORT'),
-          FintechGroupedCard(
+          const SectionLabel('Data ingestion / import'),
+          TechnicalSectionCard(
             title: 'Batch Excel Ingestion',
             icon: Icons.download_rounded,
             children: [
               _SettingActionTile(
                 icon: Icons.file_upload_outlined,
-                color: const Color(0xFF3B82F6),
+                color: p.textSecondary,
                 title: 'Import Inventory & Directory (.xlsx)',
                 subtitle:
                     'Batch import devices, staff, credentials, vendors, IPs, or tickets',
@@ -1540,7 +1554,7 @@ class _DataHubScreenState extends State<DataHubScreen> {
               const Divider(height: 16),
               _SettingActionTile(
                 icon: Icons.post_add_rounded,
-                color: const Color(0xFF10B981),
+                color: p.textSecondary,
                 title: 'Import Expense Ledger (.xlsx)',
                 subtitle: 'Append or replace corporate spending records',
                 onTap: _importExpenses,
@@ -1561,7 +1575,8 @@ class _AutoBackupSection extends StatefulWidget {
 }
 
 class _AutoBackupSectionState extends State<_AutoBackupSection> {
-  AutoBackupState? _state;
+  static AutoBackupState? _cachedState;
+  AutoBackupState? _state = _cachedState;
   bool _runningNow = false;
 
   @override
@@ -1572,6 +1587,7 @@ class _AutoBackupSectionState extends State<_AutoBackupSection> {
 
   Future<void> _reload() async {
     final s = await AutoBackupService.loadState();
+    _cachedState = s;
     if (mounted) {
       setState(() => _state = s);
     }
@@ -1612,8 +1628,6 @@ class _AutoBackupSectionState extends State<_AutoBackupSection> {
               TextField(
                 controller: passCtrl,
                 obscureText: true,
-                enableSuggestions: false,
-                autocorrect: false,
                 decoration: InputDecoration(
                   labelText: 'Passphrase',
                   errorText: errorText,
@@ -1623,8 +1637,6 @@ class _AutoBackupSectionState extends State<_AutoBackupSection> {
               TextField(
                 controller: confirmCtrl,
                 obscureText: true,
-                enableSuggestions: false,
-                autocorrect: false,
                 decoration: const InputDecoration(labelText: 'Confirm Passphrase'),
               ),
             ],
@@ -1699,10 +1711,10 @@ class _AutoBackupSectionState extends State<_AutoBackupSection> {
     final cs = Theme.of(context).colorScheme;
     final st = _state;
     if (st == null) {
-      return const SizedBox(height: 80, child: Center(child: CircularProgressIndicator()));
+      return const SizedBox.shrink();
     }
 
-    return FintechGroupedCard(
+    return TechnicalSectionCard(
       title: 'Daily Auto-Backup (02:00 AM)',
       icon: Icons.schedule_rounded,
       children: [
@@ -1770,7 +1782,7 @@ class _AutoBackupSectionState extends State<_AutoBackupSection> {
                         '$count',
                         style: TextStyle(
                           fontSize: 12,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w500,
                           color: st.retention == count ? cs.onPrimary : cs.onSurface,
                         ),
                       ),
@@ -1905,21 +1917,19 @@ class _SelectiveBackupSheetState extends State<_SelectiveBackupSheet> {
                 : () async {
                     setState(() => _exporting = true);
                     try {
-                      final json = await DatabaseHelper().exportJson(
+                      final artifact = await DatabaseHelper().exportBackupArtifact(
                         selectedTables: _selected,
-                        includeVaultBinaries:
+                        includeAttachments:
                             _selected.contains('vault_documents') ||
-                            _selected.contains('expenses'),
+                            _selected.contains('expenses') ||
+                            _selected.contains('custody_documents'),
+                        namePrefix: 'itbox_selective',
                       );
-                      final ts = DateTime.now()
-                          .toString()
-                          .replaceAll(RegExp(r'[: .]'), '-')
-                          .substring(0, 19);
                       final saveUri = await FilePickerPlatform.instance.saveFile(
-                        dialogTitle: 'Save Selective Backup',
-                        fileName: 'itbox_selective_$ts.json',
-                        bytes: utf8.encode(json),
-                        mimeType: 'application/json',
+                        dialogTitle: 'Save selective backup',
+                        fileName: artifact.fileName,
+                        bytes: artifact.bytes,
+                        mimeType: artifact.mimeType,
                       );
                       if (!context.mounted) {
                         return;
@@ -2069,7 +2079,7 @@ class _SettingActionTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
                   const SizedBox(height: 2),
                   Text(
                     subtitle,

@@ -1,9 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../database/database_helper.dart';
 import '../../models/network_device.dart';
 import '../../widgets/common_widgets.dart';
-import '../../widgets/selection_bottom_bar.dart';
-import '../../theme/app_theme.dart';
+import '../home_screen.dart' show HomeShellScope;
 import '../maintenance/device_maintenance_screen.dart';
 import 'network_device_form_screen.dart';
 
@@ -14,7 +13,8 @@ class NetworkDevicesScreen extends StatefulWidget {
   State<NetworkDevicesScreen> createState() => _NetworkDevicesScreenState();
 }
 
-class _NetworkDevicesScreenState extends State<NetworkDevicesScreen> with AutomaticKeepAliveClientMixin {
+class _NetworkDevicesScreenState extends State<NetworkDevicesScreen>
+    with AutomaticKeepAliveClientMixin {
   final _db = DatabaseHelper();
   late final Listenable _tablesListenable;
   final _search = TextEditingController();
@@ -31,9 +31,15 @@ class _NetworkDevicesScreenState extends State<NetworkDevicesScreen> with Automa
   @override
   void initState() {
     super.initState();
+    final cached = _db.cachedNetworkDevices;
+    if (cached != null) {
+      _all = cached;
+      _filtered = List.from(cached);
+      _loading = false;
+    }
     _tablesListenable = _db.tables(['network_devices']);
     _tablesListenable.addListener(_onDbChanged);
-    _load();
+    _load(showLoader: _loading);
     _search.addListener(_applyFilter);
   }
 
@@ -64,7 +70,8 @@ class _NetworkDevicesScreenState extends State<NetworkDevicesScreen> with Automa
         _applyFilter();
       });
       if (!_handledInitial && widget.initialItemId != null) {
-        final match = list.where((d) => d.id == widget.initialItemId).firstOrNull;
+        final match =
+            list.where((d) => d.id == widget.initialItemId).firstOrNull;
         if (match != null) {
           _handledInitial = true;
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -119,13 +126,14 @@ class _NetworkDevicesScreenState extends State<NetworkDevicesScreen> with Automa
     if (!confirm || !mounted) {
       return;
     }
+    final count = _selectedIds.length;
     for (final id in _selectedIds) {
       await _db.deleteNetworkDevice(id);
     }
     if (!mounted) {
       return;
     }
-    showSnack(context, '${_selectedIds.length} devices deleted');
+    showSnack(context, '$count devices deleted');
     _selectedIds.clear();
     _load();
   }
@@ -165,29 +173,96 @@ class _NetworkDevicesScreenState extends State<NetworkDevicesScreen> with Automa
   }
 
   void _showDetail(NetworkDevice d) {
-    showFintechBottomSheet(
+    showTechnicalInspectorSheet(
       context: context,
-      child: _DetailSheet(
-        device: d,
-        onEdit: () {
-          Navigator.pop(context);
-          _openForm(d);
-        },
-        onDelete: () {
-          Navigator.pop(context);
-          _delete(d);
-        },
-      ),
+      tag: '#${d.deviceNumber}',
+      title: d.model,
+      subtitle: d.deviceLocation.isNotEmpty
+          ? d.deviceLocation
+          : (d.serviceProvider.isNotEmpty ? d.serviceProvider : null),
+      rows: [
+        TechnicalSpecRow(label: 'Device Number', value: d.deviceNumber, monospace: true, copyable: true),
+        TechnicalSpecRow(label: 'Phone No.', value: d.phoneNumber, monospace: true, copyable: true),
+        TechnicalSpecRow(label: 'Location', value: d.deviceLocation),
+        TechnicalSpecRow(label: 'Provider', value: d.serviceProvider),
+        TechnicalSpecRow(label: 'Gateway IP', value: d.gateway, monospace: true, copyable: true),
+        TechnicalSpecRow(label: 'Wi-Fi SSID', value: d.wifiName, copyable: true),
+        if (d.wifiPassword.isNotEmpty)
+          TechnicalSecretRow(label: 'Wi-Fi Key', secret: d.wifiPassword),
+        if (d.adminPassword.isNotEmpty)
+          TechnicalSecretRow(label: 'Admin Key', secret: d.adminPassword),
+        TechnicalSpecRow(label: 'Notes', value: d.notes),
+      ],
+      actions: [
+        TechnicalInspectorAction(
+          label: 'Maintenance',
+          icon: Icons.build_circle_outlined,
+          onPressed: () {
+            Navigator.pop(context);
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => DeviceMaintenanceScreen(
+                  deviceType: 'router',
+                  deviceId: d.id!,
+                  deviceName: d.model,
+                  deviceNumber: d.deviceNumber,
+                ),
+              ),
+            );
+          },
+        ),
+        TechnicalInspectorAction(
+          label: 'Edit',
+          icon: Icons.edit_outlined,
+          isPrimary: true,
+          onPressed: () {
+            Navigator.pop(context);
+            _openForm(d);
+          },
+        ),
+        TechnicalInspectorAction(
+          label: 'Delete',
+          icon: Icons.delete_outline_rounded,
+          isDestructive: true,
+          onPressed: () {
+            Navigator.pop(context);
+            _delete(d);
+          },
+        ),
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final shellInset = HomeShellScope.of(context);
+    final isEmbedded = shellInset > 0;
+
     return Scaffold(
+      appBar: isEmbedded
+          ? null
+          : const TechnicalAppBar(title: 'Routers', subtitle: 'Network devices'),
       body: Column(
         children: [
-          SearchBar2(controller: _search, hint: 'Search routers, sims, wifi...'),
+          TechnicalSearchSelectionBar(
+            controller: _search,
+            hint: 'Search routers, SIMs, Wi-Fi...',
+            selectionActive: _isSelectionMode,
+            selectedCount: _selectedIds.length,
+            totalCount: _filtered.length,
+            onClearSelection: () => setState(() => _selectedIds.clear()),
+            onDeleteSelected: _bulkDelete,
+            onSelectAll: () {
+              setState(() {
+                _selectedIds.addAll(
+                  _filtered.where((d) => d.id != null).map((d) => d.id!),
+                );
+              });
+            },
+            onDeselectAll: () => setState(() => _selectedIds.clear()),
+          ),
           Expanded(
             child: _loading
                 ? const ShimmerListLoader()
@@ -195,20 +270,25 @@ class _NetworkDevicesScreenState extends State<NetworkDevicesScreen> with Automa
                     ? EmptyState(
                         icon: Icons.router_rounded,
                         title: _search.text.isEmpty
-                            ? 'No Network Devices'
-                            : 'No Results',
+                            ? 'No network devices'
+                            : 'No results',
                         subtitle: _search.text.isEmpty
-                            ? 'Tap + to add a router or device'
+                            ? 'Tap + to add a router or network device'
                             : 'Try a different search',
                       )
                     : GridView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          6,
+                          16,
+                          isEmbedded ? shellInset : 92,
+                        ),
                         gridDelegate:
                             const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 2,
-                          crossAxisSpacing: 10,
-                          mainAxisSpacing: 10,
-                          childAspectRatio: 1.32,
+                          crossAxisSpacing: 8,
+                          mainAxisSpacing: 8,
+                          childAspectRatio: 1.08,
                         ),
                         itemCount: _filtered.length,
                         itemBuilder: (_, i) {
@@ -216,24 +296,21 @@ class _NetworkDevicesScreenState extends State<NetworkDevicesScreen> with Automa
                           final isSelected = _selectedIds.contains(d.id);
                           return SlideInAndFade(
                             index: i,
-                            child: InventoryGridCard(
+                            child: TechnicalGridCard(
+                              tag: '#${d.deviceNumber}',
+                              title: d.model,
+                              spec: d.gateway.isNotEmpty
+                                  ? d.gateway
+                                  : d.phoneNumber,
+                              footer: d.deviceLocation.isNotEmpty
+                                  ? d.deviceLocation
+                                  : d.serviceProvider,
                               selected: isSelected,
+                              selectionMode: _isSelectionMode,
                               onTap: _isSelectionMode
                                   ? () => _toggleSelection(d.id!)
                                   : () => _showDetail(d),
                               onLongPress: () => _toggleSelection(d.id!),
-                              leading: const IconBox(
-                                icon: Icons.router_rounded,
-                                color: AppColors.networkColor,
-                                size: 36,
-                              ),
-                              title: d.model,
-                              subtitle: '# ${d.deviceNumber}',
-                              extra: d.phoneNumber.isNotEmpty
-                                  ? d.phoneNumber
-                                  : (d.deviceLocation.isNotEmpty
-                                      ? d.deviceLocation
-                                      : null),
                             ),
                           );
                         },
@@ -241,217 +318,14 @@ class _NetworkDevicesScreenState extends State<NetworkDevicesScreen> with Automa
           ),
         ],
       ),
-      floatingActionButton: _isSelectionMode
-          ? null
-          : Padding(
-              padding: const EdgeInsets.only(bottom: 80),
-              child: FintechFab(
+      floatingActionButton: (!isEmbedded && !_isSelectionMode)
+          ? SmoothExitFab(
+              child: TechnicalFab(
                 onPressed: () => _openForm(),
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? const Color(0xFF81C784)
-                    : const Color(0xFF2E7D32),
-                tooltip: 'Add Router',
+                tooltip: 'Add router',
               ),
-            ),
-      bottomNavigationBar: _isSelectionMode
-          ? SelectionBottomBar(
-              selectedCount: _selectedIds.length,
-              totalCount: _filtered.length,
-              onSelectAll: () {
-                setState(() {
-                  _selectedIds.addAll(_filtered.where((d) => d.id != null).map((d) => d.id!));
-                });
-              },
-              onDeselectAll: () => setState(() => _selectedIds.clear()),
-              onClose: () => setState(() => _selectedIds.clear()),
-              onDelete: _bulkDelete,
             )
           : null,
-    );
-  }
-}
-
-class _DetailSheet extends StatefulWidget {
-  final NetworkDevice device;
-  final VoidCallback onEdit, onDelete;
-  const _DetailSheet({
-    required this.device,
-    required this.onEdit,
-    required this.onDelete,
-  });
-  @override
-  State<_DetailSheet> createState() => _DetailSheetState();
-}
-
-class _DetailSheetState extends State<_DetailSheet> {
-  @override
-  Widget build(BuildContext context) {
-    final d = widget.device;
-    final theme = Theme.of(context);
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const IconBox(
-                icon: Icons.router_rounded,
-                color: AppColors.networkColor,
-                size: 50,
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      d.model,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 18,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '# ${d.deviceNumber}',
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurface
-                            .withValues(alpha: 0.6),
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          // Quick action buttons
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: widget.onEdit,
-                  icon: const Icon(Icons.edit_outlined, size: 16),
-                  label: const Text('Edit Details'),
-                  style: OutlinedButton.styleFrom(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: widget.onDelete,
-                  icon: Icon(Icons.delete_outline_rounded,
-                      size: 16, color: theme.colorScheme.error),
-                  label: Text('Delete',
-                      style: TextStyle(color: theme.colorScheme.error)),
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(
-                      color: theme.colorScheme.error.withValues(alpha: 0.35),
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          const SectionLabel('DEVICE & CONNECTION INFO'),
-          FintechGroupedCard(
-            children: [
-              DetailRow(
-                label: 'Phone No.',
-                value: d.phoneNumber,
-                icon: Icons.phone_rounded,
-                copyable: true,
-              ),
-              DetailRow(
-                label: 'Location',
-                value: d.deviceLocation,
-                icon: Icons.location_on_outlined,
-              ),
-              DetailRow(
-                label: 'Provider',
-                value: d.serviceProvider,
-                icon: Icons.cell_tower_rounded,
-              ),
-              DetailRow(
-                label: 'Gateway IP',
-                value: d.gateway,
-                icon: Icons.alt_route_rounded,
-                copyable: true,
-              ),
-            ],
-          ),
-          const SectionLabel('WIFI & SECURITY'),
-          FintechGroupedCard(
-            children: [
-              DetailRow(
-                label: 'WiFi Name',
-                value: d.wifiName,
-                icon: Icons.wifi_rounded,
-                copyable: true,
-              ),
-              if (d.wifiPassword.isNotEmpty)
-                SensitiveDetailRow(
-                  label: 'WiFi Password',
-                  value: d.wifiPassword,
-                  icon: Icons.lock_outline_rounded,
-                ),
-              if (d.adminPassword.isNotEmpty)
-                SensitiveDetailRow(
-                  label: 'Admin Password',
-                  value: d.adminPassword,
-                  icon: Icons.admin_panel_settings_outlined,
-                ),
-              if (d.notes.isNotEmpty)
-                DetailRow(
-                  label: 'Notes',
-                  value: d.notes,
-                  icon: Icons.notes_rounded,
-                ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              icon: const Icon(Icons.build_circle_outlined, size: 18),
-              label: const Text('View Maintenance & Repair History', style: TextStyle(fontWeight: FontWeight.w700)),
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              ),
-              onPressed: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => DeviceMaintenanceScreen(
-                      deviceType: 'router',
-                      deviceId: d.id!,
-                      deviceName: d.model,
-                      deviceNumber: d.deviceNumber,
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

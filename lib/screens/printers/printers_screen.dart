@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../database/database_helper.dart';
 import '../../models/printer.dart';
-import '../../widgets/common_widgets.dart';
-import '../../widgets/selection_bottom_bar.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/common_widgets.dart';
+import '../home_screen.dart' show HomeShellScope;
 import '../maintenance/device_maintenance_screen.dart';
 import 'printer_form_screen.dart';
 
@@ -14,7 +14,8 @@ class PrintersScreen extends StatefulWidget {
   State<PrintersScreen> createState() => _PrintersScreenState();
 }
 
-class _PrintersScreenState extends State<PrintersScreen> with AutomaticKeepAliveClientMixin {
+class _PrintersScreenState extends State<PrintersScreen>
+    with AutomaticKeepAliveClientMixin {
   final _db = DatabaseHelper();
   late final Listenable _tablesListenable;
   final _search = TextEditingController();
@@ -31,9 +32,15 @@ class _PrintersScreenState extends State<PrintersScreen> with AutomaticKeepAlive
   @override
   void initState() {
     super.initState();
+    final cached = _db.cachedPrinters;
+    if (cached != null) {
+      _all = cached;
+      _filtered = List.from(cached);
+      _loading = false;
+    }
     _tablesListenable = _db.tables(['printers']);
     _tablesListenable.addListener(_onDbChanged);
-    _load();
+    _load(showLoader: _loading);
     _search.addListener(_applyFilter);
   }
 
@@ -64,7 +71,8 @@ class _PrintersScreenState extends State<PrintersScreen> with AutomaticKeepAlive
         _applyFilter();
       });
       if (!_handledInitial && widget.initialItemId != null) {
-        final match = list.where((p) => p.id == widget.initialItemId).firstOrNull;
+        final match =
+            list.where((p) => p.id == widget.initialItemId).firstOrNull;
         if (match != null) {
           _handledInitial = true;
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -116,13 +124,14 @@ class _PrintersScreenState extends State<PrintersScreen> with AutomaticKeepAlive
     if (!confirm || !mounted) {
       return;
     }
+    final count = _selectedIds.length;
     for (final id in _selectedIds) {
       await _db.deletePrinter(id);
     }
     if (!mounted) {
       return;
     }
-    showSnack(context, '${_selectedIds.length} printers deleted');
+    showSnack(context, '$count printers deleted');
     _selectedIds.clear();
     _load();
   }
@@ -181,30 +190,109 @@ class _PrintersScreenState extends State<PrintersScreen> with AutomaticKeepAlive
     _load();
   }
 
-  void _showDetail(Printer p) {
-    showFintechBottomSheet(
+  Color _conditionDot(TechnicalPalette pal, String condition) {
+    return switch (condition.toLowerCase()) {
+      'good' => pal.positive,
+      'fair' => pal.caution,
+      _ => pal.negative,
+    };
+  }
+
+  void _showDetail(Printer pr) {
+    final pal = TechnicalPalette.of(context);
+    showTechnicalInspectorSheet(
       context: context,
-      child: _PrinterDetailSheet(
-        printer: p,
-        onEdit: () {
-          Navigator.pop(context);
-          _openForm(p);
-        },
-        onDelete: () {
-          Navigator.pop(context);
-          _delete(p);
-        },
-      ),
+      tag: '#${pr.printerNumber}',
+      title: pr.model,
+      subtitle: pr.location.isNotEmpty ? pr.location : null,
+      statusDotColor: _conditionDot(pal, pr.condition),
+      statusLabel: pr.condition,
+      rows: [
+        TechnicalSpecRow(label: 'Printer Tag', value: pr.printerNumber, monospace: true, copyable: true),
+        TechnicalSpecRow(label: 'Model', value: pr.model),
+        TechnicalSpecRow(label: 'Condition', value: pr.condition),
+        TechnicalSpecRow(label: 'Location / Floor', value: pr.location),
+      ],
+      actions: [
+        TechnicalInspectorAction(
+          label: 'Maintenance',
+          icon: Icons.build_circle_outlined,
+          onPressed: () {
+            Navigator.pop(context);
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => DeviceMaintenanceScreen(
+                  deviceType: 'printer',
+                  deviceId: pr.id!,
+                  deviceName: pr.model,
+                  deviceNumber: pr.printerNumber,
+                ),
+              ),
+            );
+          },
+        ),
+        TechnicalInspectorAction(
+          label: 'Edit',
+          icon: Icons.edit_outlined,
+          isPrimary: true,
+          onPressed: () {
+            Navigator.pop(context);
+            _openForm(pr);
+          },
+        ),
+        TechnicalInspectorAction(
+          label: 'Delete',
+          icon: Icons.delete_outline_rounded,
+          isDestructive: true,
+          onPressed: () {
+            Navigator.pop(context);
+            _delete(pr);
+          },
+        ),
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final pal = TechnicalPalette.of(context);
+    final shellInset = HomeShellScope.of(context);
+    final isEmbedded = shellInset > 0;
+
     return Scaffold(
+      appBar: isEmbedded
+          ? null
+          : const TechnicalAppBar(title: 'Printers', subtitle: 'Print fleet'),
       body: Column(
         children: [
-          SearchBar2(controller: _search, hint: 'Search printers, locations...'),
+          TechnicalSearchSelectionBar(
+            controller: _search,
+            hint: 'Search printers, locations...',
+            selectionActive: _isSelectionMode,
+            selectedCount: _selectedIds.length,
+            totalCount: _filtered.length,
+            onClearSelection: () => setState(() => _selectedIds.clear()),
+            onDeleteSelected: _bulkDelete,
+            onSelectAll: () {
+              setState(() {
+                _selectedIds.addAll(
+                  _filtered.where((p) => p.id != null).map((p) => p.id!),
+                );
+              });
+            },
+            onDeselectAll: () => setState(() => _selectedIds.clear()),
+            trailingActions: [
+              if (_selectedIds.length == 1)
+                IconButton(
+                  icon: Icon(Icons.copy_rounded, size: 18, color: pal.textSecondary),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: _duplicate,
+                  tooltip: 'Duplicate',
+                ),
+            ],
+          ),
           Expanded(
             child: _loading
                 ? const ShimmerListLoader()
@@ -212,42 +300,44 @@ class _PrintersScreenState extends State<PrintersScreen> with AutomaticKeepAlive
                     ? EmptyState(
                         icon: Icons.print_rounded,
                         title: _search.text.isEmpty
-                            ? 'No Printers Yet'
-                            : 'No Results',
+                            ? 'No printers yet'
+                            : 'No results',
                         subtitle: _search.text.isEmpty
                             ? 'Tap + to register a printer'
                             : 'Try a different search',
                       )
                     : GridView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          6,
+                          16,
+                          isEmbedded ? shellInset : 92,
+                        ),
                         gridDelegate:
                             const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 2,
-                          crossAxisSpacing: 10,
-                          mainAxisSpacing: 10,
-                          childAspectRatio: 1.32,
+                          crossAxisSpacing: 8,
+                          mainAxisSpacing: 8,
+                          childAspectRatio: 1.08,
                         ),
                         itemCount: _filtered.length,
                         itemBuilder: (_, i) {
-                          final p = _filtered[i];
-                          final isSelected = _selectedIds.contains(p.id);
+                          final pr = _filtered[i];
+                          final isSelected = _selectedIds.contains(pr.id);
                           return SlideInAndFade(
                             index: i,
-                            child: InventoryGridCard(
+                            child: TechnicalGridCard(
+                              tag: '#${pr.printerNumber}',
+                              title: pr.model,
+                              spec: pr.condition,
+                              footer: pr.location.isNotEmpty ? pr.location : 'Unassigned',
+                              statusDotColor: _conditionDot(pal, pr.condition),
                               selected: isSelected,
+                              selectionMode: _isSelectionMode,
                               onTap: _isSelectionMode
-                                  ? () => _toggleSelection(p.id!)
-                                  : () => _showDetail(p),
-                              onLongPress: () => _toggleSelection(p.id!),
-                              leading: const IconBox(
-                                icon: Icons.print_rounded,
-                                color: AppColors.printerColor,
-                                size: 36,
-                              ),
-                              badge: ConditionBadge(p.condition),
-                              title: p.model,
-                              subtitle: '# ${p.printerNumber}',
-                              extra: p.location.isNotEmpty ? p.location : null,
+                                  ? () => _toggleSelection(pr.id!)
+                                  : () => _showDetail(pr),
+                              onLongPress: () => _toggleSelection(pr.id!),
                             ),
                           );
                         },
@@ -255,190 +345,14 @@ class _PrintersScreenState extends State<PrintersScreen> with AutomaticKeepAlive
           ),
         ],
       ),
-      floatingActionButton: _isSelectionMode
-          ? null
-          : Padding(
-              padding: const EdgeInsets.only(bottom: 80),
-              child: FintechFab(
+      floatingActionButton: (!isEmbedded && !_isSelectionMode)
+          ? SmoothExitFab(
+              child: TechnicalFab(
                 onPressed: () => _openForm(),
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? const Color(0xFF81C784)
-                    : const Color(0xFF2E7D32),
-                tooltip: 'Add Printer',
+                tooltip: 'Add printer',
               ),
-            ),
-      bottomNavigationBar: _isSelectionMode
-          ? SelectionBottomBar(
-              selectedCount: _selectedIds.length,
-              totalCount: _filtered.length,
-              onSelectAll: () {
-                setState(() {
-                  _selectedIds.addAll(_filtered.where((p) => p.id != null).map((p) => p.id!));
-                });
-              },
-              onDeselectAll: () => setState(() => _selectedIds.clear()),
-              onClose: () => setState(() => _selectedIds.clear()),
-              onDelete: _bulkDelete,
-              trailingActions: [
-                if (_selectedIds.length == 1)
-                  IconButton(
-                    icon: const Icon(Icons.copy_rounded),
-                    onPressed: _duplicate,
-                    tooltip: 'Duplicate',
-                  ),
-              ],
             )
           : null,
-    );
-  }
-}
-
-class _PrinterDetailSheet extends StatelessWidget {
-  final Printer printer;
-  final VoidCallback onEdit, onDelete;
-  const _PrinterDetailSheet({
-    required this.printer,
-    required this.onEdit,
-    required this.onDelete,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const IconBox(
-                icon: Icons.print_rounded,
-                color: AppColors.printerColor,
-                size: 50,
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      printer.model,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 18,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '# ${printer.printerNumber}',
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurface
-                            .withValues(alpha: 0.6),
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              ConditionBadge(printer.condition),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: onEdit,
-                  icon: const Icon(Icons.edit_outlined, size: 16),
-                  label: const Text('Edit Details'),
-                  style: OutlinedButton.styleFrom(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: onDelete,
-                  icon: Icon(Icons.delete_outline_rounded,
-                      size: 16, color: theme.colorScheme.error),
-                  label: Text('Delete',
-                      style: TextStyle(color: theme.colorScheme.error)),
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(
-                      color: theme.colorScheme.error.withValues(alpha: 0.35),
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          const SectionLabel('PRINTER SPECIFICATIONS & LOCATION'),
-          FintechGroupedCard(
-            children: [
-              DetailRow(
-                label: 'Printer Tag',
-                value: printer.printerNumber,
-                icon: Icons.tag_rounded,
-                copyable: true,
-              ),
-              DetailRow(
-                label: 'Model',
-                value: printer.model,
-                icon: Icons.print_rounded,
-              ),
-              DetailRow(
-                label: 'Condition',
-                value: printer.condition,
-                icon: Icons.health_and_safety_outlined,
-              ),
-              DetailRow(
-                label: 'Location / Floor',
-                value: printer.location,
-                icon: Icons.location_on_outlined,
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              icon: const Icon(Icons.build_circle_outlined, size: 18),
-              label: const Text('View Maintenance & Repair History', style: TextStyle(fontWeight: FontWeight.w700)),
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              ),
-              onPressed: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => DeviceMaintenanceScreen(
-                      deviceType: 'printer',
-                      deviceId: printer.id!,
-                      deviceName: printer.model,
-                      deviceNumber: printer.printerNumber,
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

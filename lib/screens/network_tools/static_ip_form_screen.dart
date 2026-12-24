@@ -1,5 +1,5 @@
 // lib/screens/network_tools/static_ip_form_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../database/database_helper.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/haptics.dart';
@@ -139,7 +139,7 @@ class _StaticIpFormScreenState extends State<StaticIpFormScreen> {
     final cs = theme.colorScheme;
 
     return Scaffold(
-      appBar: FintechAppBar(
+      appBar: TechnicalAppBar(
         title: isEdit ? 'Edit Static IP' : 'Assign Static IP',
         subtitle: isEdit ? 'Update host assignment details' : 'Record static IPv4 address allocation',
       ),
@@ -154,8 +154,8 @@ class _StaticIpFormScreenState extends State<StaticIpFormScreen> {
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(18, 12, 18, 40),
               children: [
-                const SectionLabel('IP & NETWORK CONFIGURATION'),
-                FintechGroupedCard(
+                const SectionLabel('Ip & network configuration'),
+                TechnicalSectionCard(
                   children: [
                     AppTextField(
                       controller: _ipCtrl,
@@ -195,7 +195,7 @@ class _StaticIpFormScreenState extends State<StaticIpFormScreen> {
                       },
                     ),
                     const SizedBox(height: 14),
-                    FintechDropdown<String>(
+                    TechnicalDropdown<String>(
                       labelText: 'Device Type',
                       prefixIcon: const Icon(Icons.category_outlined, size: 20),
                       value: _selectedType,
@@ -211,8 +211,8 @@ class _StaticIpFormScreenState extends State<StaticIpFormScreen> {
                   ],
                 ),
                 const SizedBox(height: 20),
-                const SectionLabel('HOST & HARDWARE IDENTITY'),
-                FintechGroupedCard(
+                const SectionLabel('Host & hardware identity'),
+                TechnicalSectionCard(
                   children: [
                     AppTextField(
                       controller: _deviceCtrl,
@@ -249,15 +249,18 @@ class _StaticIpFormScreenState extends State<StaticIpFormScreen> {
                 ElevatedButton.icon(
                   onPressed: _saving ? null : _save,
                   icon: _saving
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Theme.of(context).colorScheme.onPrimary,
+                          ),
                         )
                       : const Icon(Icons.check_rounded, size: 20),
                   label: Text(
                     isEdit ? 'Save Changes' : 'Save Static IP Assignment',
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                    style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 16),
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: theme.colorScheme.primary,

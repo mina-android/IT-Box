@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../database/database_helper.dart';
 import '../../models/access_point.dart';
+import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
-import '../../widgets/selection_bottom_bar.dart';
+import '../home_screen.dart' show HomeShellScope;
 import 'access_point_form_screen.dart';
 
 class AccessPointsScreen extends StatefulWidget {
@@ -12,7 +13,8 @@ class AccessPointsScreen extends StatefulWidget {
   State<AccessPointsScreen> createState() => _AccessPointsScreenState();
 }
 
-class _AccessPointsScreenState extends State<AccessPointsScreen> with AutomaticKeepAliveClientMixin {
+class _AccessPointsScreenState extends State<AccessPointsScreen>
+    with AutomaticKeepAliveClientMixin {
   final _db = DatabaseHelper();
   late final Listenable _tablesListenable;
   final _search = TextEditingController();
@@ -29,9 +31,15 @@ class _AccessPointsScreenState extends State<AccessPointsScreen> with AutomaticK
   @override
   void initState() {
     super.initState();
+    final cached = _db.cachedAccessPoints;
+    if (cached != null) {
+      _all = cached;
+      _filtered = List.from(cached);
+      _loading = false;
+    }
     _tablesListenable = _db.tables(['access_points']);
     _tablesListenable.addListener(_onDbChanged);
-    _load();
+    _load(showLoader: _loading);
     _search.addListener(_applyFilter);
   }
 
@@ -62,7 +70,8 @@ class _AccessPointsScreenState extends State<AccessPointsScreen> with AutomaticK
         _applyFilter();
       });
       if (!_handledInitial && widget.initialItemId != null) {
-        final match = list.where((d) => d.id == widget.initialItemId).firstOrNull;
+        final match =
+            list.where((d) => d.id == widget.initialItemId).firstOrNull;
         if (match != null) {
           _handledInitial = true;
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -115,13 +124,14 @@ class _AccessPointsScreenState extends State<AccessPointsScreen> with AutomaticK
     if (!confirm || !mounted) {
       return;
     }
+    final count = _selectedIds.length;
     for (final id in _selectedIds) {
       await _db.deleteAccessPoint(id);
     }
     if (!mounted) {
       return;
     }
-    showSnack(context, '${_selectedIds.length} APs deleted');
+    showSnack(context, '$count APs deleted');
     _selectedIds.clear();
     _load();
   }
@@ -181,29 +191,79 @@ class _AccessPointsScreenState extends State<AccessPointsScreen> with AutomaticK
   }
 
   void _showDetail(AccessPoint d) {
-    showFintechBottomSheet(
+    showTechnicalInspectorSheet(
       context: context,
-      child: _AccessPointDetailSheet(
-        ap: d,
-        onEdit: () {
-          Navigator.pop(context);
-          _openForm(d);
-        },
-        onDelete: () {
-          Navigator.pop(context);
-          _delete(d);
-        },
-      ),
+      tag: '#${d.deviceNumber}',
+      title: d.model,
+      subtitle: d.location.isNotEmpty ? d.location : null,
+      rows: [
+        TechnicalSpecRow(label: 'Device Tag', value: d.deviceNumber, monospace: true, copyable: true),
+        TechnicalSpecRow(label: 'Model', value: d.model),
+        TechnicalSpecRow(label: 'Switch Port', value: d.portNumber, monospace: true, copyable: true),
+        TechnicalSpecRow(label: 'Physical Location', value: d.location),
+      ],
+      actions: [
+        TechnicalInspectorAction(
+          label: 'Edit',
+          icon: Icons.edit_outlined,
+          isPrimary: true,
+          onPressed: () {
+            Navigator.pop(context);
+            _openForm(d);
+          },
+        ),
+        TechnicalInspectorAction(
+          label: 'Delete',
+          icon: Icons.delete_outline_rounded,
+          isDestructive: true,
+          onPressed: () {
+            Navigator.pop(context);
+            _delete(d);
+          },
+        ),
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final p = TechnicalPalette.of(context);
+    final shellInset = HomeShellScope.of(context);
+    final isEmbedded = shellInset > 0;
+
     return Scaffold(
+      appBar: isEmbedded
+          ? null
+          : const TechnicalAppBar(title: 'Access points', subtitle: 'Wireless infrastructure'),
       body: Column(
         children: [
-          SearchBar2(controller: _search, hint: 'Search APs, ports, rooms...'),
+          TechnicalSearchSelectionBar(
+            controller: _search,
+            hint: 'Search APs, ports, rooms...',
+            selectionActive: _isSelectionMode,
+            selectedCount: _selectedIds.length,
+            totalCount: _filtered.length,
+            onClearSelection: () => setState(() => _selectedIds.clear()),
+            onDeleteSelected: _bulkDelete,
+            onSelectAll: () {
+              setState(() {
+                _selectedIds.addAll(
+                  _filtered.where((d) => d.id != null).map((d) => d.id!),
+                );
+              });
+            },
+            onDeselectAll: () => setState(() => _selectedIds.clear()),
+            trailingActions: [
+              if (_selectedIds.length == 1)
+                IconButton(
+                  icon: Icon(Icons.copy_rounded, size: 18, color: p.textSecondary),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: _duplicate,
+                  tooltip: 'Duplicate',
+                ),
+            ],
+          ),
           Expanded(
             child: _loading
                 ? const ShimmerListLoader()
@@ -211,20 +271,25 @@ class _AccessPointsScreenState extends State<AccessPointsScreen> with AutomaticK
                     ? EmptyState(
                         icon: Icons.cell_tower_rounded,
                         title: _search.text.isEmpty
-                            ? 'No Access Points'
-                            : 'No Results',
+                            ? 'No access points'
+                            : 'No results',
                         subtitle: _search.text.isEmpty
                             ? 'Tap + to add an access point'
                             : 'Try a different search',
                       )
                     : GridView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          6,
+                          16,
+                          isEmbedded ? shellInset : 92,
+                        ),
                         gridDelegate:
                             const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 2,
-                          crossAxisSpacing: 10,
-                          mainAxisSpacing: 10,
-                          childAspectRatio: 1.32,
+                          crossAxisSpacing: 8,
+                          mainAxisSpacing: 8,
+                          childAspectRatio: 1.08,
                         ),
                         itemCount: _filtered.length,
                         itemBuilder: (_, i) {
@@ -232,22 +297,19 @@ class _AccessPointsScreenState extends State<AccessPointsScreen> with AutomaticK
                           final isSelected = _selectedIds.contains(d.id);
                           return SlideInAndFade(
                             index: i,
-                            child: InventoryGridCard(
+                            child: TechnicalGridCard(
+                              tag: '#${d.deviceNumber}',
+                              title: d.model,
+                              spec: d.portNumber.isNotEmpty
+                                  ? 'Port ${d.portNumber}'
+                                  : null,
+                              footer: d.location.isNotEmpty ? d.location : 'Unassigned',
                               selected: isSelected,
+                              selectionMode: _isSelectionMode,
                               onTap: _isSelectionMode
                                   ? () => _toggleSelection(d.id!)
                                   : () => _showDetail(d),
                               onLongPress: () => _toggleSelection(d.id!),
-                              leading: const IconBox(
-                                icon: Icons.cell_tower_rounded,
-                                color: Color(0xFF0891B2),
-                                size: 36,
-                              ),
-                              title: d.model,
-                              subtitle: '# ${d.deviceNumber}',
-                              extra: d.portNumber.isNotEmpty
-                                  ? 'Port ${d.portNumber}'
-                                  : (d.location.isNotEmpty ? d.location : null),
                             ),
                           );
                         },
@@ -255,164 +317,14 @@ class _AccessPointsScreenState extends State<AccessPointsScreen> with AutomaticK
           ),
         ],
       ),
-      floatingActionButton: _isSelectionMode
-          ? null
-          : Padding(
-              padding: const EdgeInsets.only(bottom: 80),
-              child: FintechFab(
+      floatingActionButton: (!isEmbedded && !_isSelectionMode)
+          ? SmoothExitFab(
+              child: TechnicalFab(
                 onPressed: () => _openForm(),
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? const Color(0xFF81C784)
-                    : const Color(0xFF2E7D32),
-                tooltip: 'Add AP',
+                tooltip: 'Add access point',
               ),
-            ),
-      bottomNavigationBar: _isSelectionMode
-          ? SelectionBottomBar(
-              selectedCount: _selectedIds.length,
-              totalCount: _filtered.length,
-              onSelectAll: () {
-                setState(() {
-                  _selectedIds.addAll(_filtered.where((d) => d.id != null).map((d) => d.id!));
-                });
-              },
-              onDeselectAll: () => setState(() => _selectedIds.clear()),
-              onClose: () => setState(() => _selectedIds.clear()),
-              onDelete: _bulkDelete,
-              trailingActions: [
-                if (_selectedIds.length == 1)
-                  IconButton(
-                    icon: const Icon(Icons.copy_rounded),
-                    onPressed: _duplicate,
-                    tooltip: 'Duplicate',
-                  ),
-              ],
             )
           : null,
-    );
-  }
-}
-
-class _AccessPointDetailSheet extends StatelessWidget {
-  final AccessPoint ap;
-  final VoidCallback onEdit, onDelete;
-  const _AccessPointDetailSheet({
-    required this.ap,
-    required this.onEdit,
-    required this.onDelete,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const IconBox(
-                icon: Icons.cell_tower_rounded,
-                color: Color(0xFF0891B2),
-                size: 50,
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      ap.model,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 18,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '# ${ap.deviceNumber}',
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurface
-                            .withValues(alpha: 0.6),
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: onEdit,
-                  icon: const Icon(Icons.edit_outlined, size: 16),
-                  label: const Text('Edit Details'),
-                  style: OutlinedButton.styleFrom(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: onDelete,
-                  icon: Icon(Icons.delete_outline_rounded,
-                      size: 16, color: theme.colorScheme.error),
-                  label: Text('Delete',
-                      style: TextStyle(color: theme.colorScheme.error)),
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(
-                      color: theme.colorScheme.error.withValues(alpha: 0.35),
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          const SectionLabel('CONFIGURATION & LOCATION'),
-          FintechGroupedCard(
-            children: [
-              DetailRow(
-                label: 'Device Tag',
-                value: ap.deviceNumber,
-                icon: Icons.tag_rounded,
-                copyable: true,
-              ),
-              DetailRow(
-                label: 'Model',
-                value: ap.model,
-                icon: Icons.memory_rounded,
-              ),
-              DetailRow(
-                label: 'Switch Port',
-                value: ap.portNumber,
-                icon: Icons.settings_ethernet_rounded,
-                copyable: true,
-              ),
-              DetailRow(
-                label: 'Physical Location',
-                value: ap.location,
-                icon: Icons.location_on_outlined,
-              ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 }

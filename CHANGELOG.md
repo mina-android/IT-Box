@@ -7,7 +7,146 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 
 ---
 
+## [2.0.0] - 2026-12-24
+
+### Added (App Lock, Sequential Custody, Recent Searches & QR Suite)
+- **Version Bump (`pubspec.yaml`, `DatabaseHelper`, `BackupCryptoService`, `README.md`, `CLAUDE.md`)**: Bumped application version to **2.0.0+9** (consolidating all v1.2.1 changes under v2.0.0).
+
+### Fixed (7-Point Speed, Autofill, Spacing, Keyboard Focus & Custody Numbering Pass)
+- **Android Autofill Disabled App-Wide (`MainActivity.kt`, `selection_bottom_bar.dart`, `technical_components.dart`)**:
+  - Set `window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS` in `MainActivity.onCreate` so Android Password Manager / saved email chips never appear in search boxes or IT forms while keeping normal Gboard word suggestions active.
+  - Explicitly set `autofillHints: null`, `keyboardType: TextInputType.text`, and `enableIMEPersonalizedLearning: false` on search fields.
+- **Zero Skeleton Loading & Instant Frame-1 Rendering (`common_widgets.dart`, `database_helper.dart`, `app_database.dart`, `main.dart`, `dashboard_screen.dart`, root list screens)**:
+  - Replaced `ShimmerListLoader` with `SizedBox.shrink()` and removed the unused `shimmer` import from `common_widgets.dart`.
+  - Enabled SQLite `WAL` mode + `synchronous = NORMAL` in `AppDatabase.beforeOpen`.
+  - Added synchronous in-memory snapshot caching + background `warmCache()` in `DatabaseHelper` covering all 23 tables, parallelized `DashboardScreen._loadData()` with `Future.wait`, and hydrated Dashboard plus every inventory, directory, activity, ledger, vault, custody, audit, maintenance, and settings screen synchronously in `initState()` so zero pages show a blank frame on open.
+  - Fixed `getMaintenanceLogsForDevice()` overwriting the global `maintenance_logs` cache entry.
+- **Dashboard Logo Container Removed (`dashboard_screen.dart`)**:
+  - Removed the bordered/raised `Container` around the organization logo in the Dashboard header so the image renders cleanly on its own.
+- **Inter-Section Spacing Fix (`more_screen.dart`, `common_widgets.dart`, `technical_components.dart`, `data_hub_screen.dart`, `settings_screen.dart`)**:
+  - Added `padding: EdgeInsets.zero` to the inner `GridView.builder` in `MoreScreen` to eliminate inherited `MediaQuery` bottom whitespace below every section.
+  - Tightened `SectionLabel` (`top: 10, bottom: 6`), `TechnicalSectionCard` default `margin` (`bottom: 6`), and removed redundant `SizedBox(height: 8)` spacers in Data Hub and Settings.
+- **Expensy-Matched Route Transitions & Startup Preload (`app_theme.dart`, `main.dart`, `switch_patch_matrix_screen.dart`, `data_hub_screen.dart`)**:
+  - Switched Android `pageTransitionsTheme` back to `CupertinoPageTransitionsBuilder()` (matching Expensy identically) to eliminate `FadeForwardsPageTransitionsBuilder`'s blank fade-out delay on every page open — including zero-DB tools like CIDR Calc and Unit Converter.
+  - Changed `DatabaseHelper().warmCache()` to `await` before `runApp()` (matching Expensy's `await provider.load()` startup pattern) so all 23 tables are in memory before the first frame.
+  - Added static in-memory caching for `SwitchPatchMatrixScreen` chassis/ports and `DataHubScreen`'s `_AutoBackupSection` state.
+- **Global Back-to-Close-Keyboard Guard (`main.dart`, `home_screen.dart`, `selection_bottom_bar.dart`)**:
+  - Added `_KeyboardDismissBackObserver` registered before `MaterialApp` mounts so the first back press or swipe while the soft keyboard is open closes the keyboard instead of popping any page, modal, dialog, or Dashboard search results.
+  - Added keyboard-first `PopScope` guards to `HomeScreen` and `TechnicalSearchSelectionBar` so predictive back behaves identically across embedded tabs and standalone routes.
+- **Global Keyboard Auto-Reopen Fix (`main.dart`, `selection_bottom_bar.dart`, `technical_components.dart`, `common_widgets.dart`)**:
+  - Added `UnfocusNavigatorObserver` to `MaterialApp.navigatorObservers` to unfocus on `didPush`, `didPop` (+ post-frame), `didReplace`, and `didRemove`.
+  - Added `onTapOutside` unfocusing on all search `TextField`s and explicit unfocus before opening bottom sheets/dialogs.
+- **PDF Helvetica Non-ASCII Glyph Fix (`custody_pdf_service.dart`, `executive_health_pdf_service.dart`, `pdf_report_service.dart`, `wifi_pdf_service.dart`)**:
+  - Replaced unsupported `•` before `Date:` in Custody PDFs with ASCII `|`, `—` em-dashes with `-`, and `✂` with `---`.
+- **Sequential Custody Document Numbers (`database_helper.dart`, `custody_document.dart`, `custody_pdf_service.dart`, `custody_document_form_screen.dart`, `laptops_screen.dart`, `borrowed_screen.dart`, `qr_payload_service.dart`)**:
+  - Switched custody document numbering to sequential per-organization format (`CUS-0001`, `CUS-0002`, ...) computed from `DatabaseHelper.getNextCustodySequenceNumber()`.
+  - Passed a single generated `documentNumber` into both `generateCustodyPdf` and `archiveGeneratedSlip` on Laptops and Borrows, updated bulk laptop PDF generation to increment sequentially per page, wired custom default agreement text into `CustodyDocumentFormScreen`, and updated `QrPayloadService._custodyDocNumRegex` to match both sequential and legacy formats.
+
+### Changed (22-Point UX Polish, Solid White Icon, Expensy-Mirrored App Lock & Performance Pass)
+- **Branding & Notification Icons (`assets/icon/`, `android/app/src/main/res/`)**:
+  - Replaced `assets/icon/app_icon_background.png` with solid pure white (`#FFFFFF`, no grid lines), re-composited `assets/icon/app_icon.png`, and regenerated all Android mipmap/adaptive densities via `flutter_launcher_icons`.
+  - Scaled up `android/app/src/main/res/drawable/ic_stat_mono.png` artwork inside its 96×96 canvas for larger, sharper status bar visibility.
+- **Dashboard & Home Shell (`dashboard_screen.dart`, `home_screen.dart`, `technical_components.dart`)**:
+  - Moved the Dashboard search bar to the top of the screen when tapped and added persisted **Recent Searches** (up to 8 entries in `SharedPreferences` with tap-to-search and Clear action).
+  - Replaced the Dashboard "Scan QR" utility tile with **New Ticket** (`LogFormScreen`).
+  - Removed the Settings icon button from the Dashboard header (Settings remains in the More tab).
+  - Added the active organization's logo thumbnail to the left of the company name in the Dashboard header.
+  - Fixed Fleet Availability to calculate **only borrowable devices** (`electronics` + `mifis`).
+  - Fixed random keyboard auto-open across tabs/pages by unfocusing on tab switches, quick-create launches, selection mode entry, and search dismissal.
+- **Global Keyboard Suggestions (`app_text_field.dart`, `selection_bottom_bar.dart`, `technical_components.dart`, `data_hub_screen.dart`)**:
+  - Re-enabled normal OS keyboard suggestions and autocorrect by removing `enableSuggestions: false, autocorrect: false` from text fields and search bars.
+- **Multi-Select Glitch Fix & Swipe-Back Deselect (`selection_bottom_bar.dart`, `home_screen.dart`)**:
+  - Fixed the search-to-selection bar transition glitch with a fixed `52px` clipped `Stack` layout and matched `40px` bar heights.
+  - Added centralized swipe-back deselection inside `TechnicalSearchSelectionBar` (via `PopScope` for standalone pushed routes and `HomeShellScope.setSelectionState` for embedded Home tabs).
+- **Laptops, Corporate Emails, Patch Matrix & Audit Trail (`laptops_screen.dart`, `emails_screen.dart`, `switch_patch_matrix_screen.dart`, `activity_feed_screen.dart`, `database_helper.dart`)**:
+  - Displayed laptop **CPU** as the primary `spec` line with **RAM · Storage** directly below it via `TechnicalGridCard.secondarySpec`.
+  - Updated Corporate Emails inspector to show passwords by default (`TechnicalSecretRow(initiallyRevealed: true, showActions: false)`), remove inline copy buttons next to text rows, and add a **Copy Password** action button with 60s clipboard clear.
+  - Removed the top-bar edit/tune button from Patch Matrix (long-press on chassis chip continues to open the inspector).
+  - Added multi-select and bulk delete to **Audit Trail** (`DatabaseHelper.deleteAuditActivities(List<int>)` + `TechnicalSearchSelectionBar`).
+- **Compact Section Spacing (`more_screen.dart`, `data_hub_screen.dart`, `settings_screen.dart`)**:
+  - Reduced inter-section spacing in More (`20` → `10`), Data Hub (`18` → `8`), and Settings (`18` → `8`).
+- **Contrast Boost & Smooth Transitions (`app_theme.dart`, `common_widgets.dart`, `home_screen.dart`)**:
+  - Applied a balanced WCAG AA contrast boost across Graphite, Ink, and Warm Anodized ramps (Light, Dark, AMOLED) for `textPrimary`, `textSecondary`, `textMuted`, and `hairline` tokens.
+  - Replaced `CupertinoPageTransitionsBuilder` on Android with `FadeForwardsPageTransitionsBuilder`, simplified `FadeIndexedStack`, and removed per-item `SlideInAndFade` opacity/timer controllers to eliminate route open/close stuttering on Impeller.
+- **New Settings — Expensy-Mirrored App Lock, Haptics Toggle & Custody Template (`app_lock_service.dart`, `app_lock_screen.dart`, `MainActivity.kt`, `android/app/build.gradle`, `haptics.dart`, `custody_pdf_service.dart`, `custody_template_form_screen.dart`, `settings_screen.dart`, `main.dart`)**:
+  - Added **App Lock** using Expensy's architecture: `MainActivity` extends `FlutterFragmentActivity` with `com.ma.itbox/security` (`canUseBiometrics`, `authenticateBiometric`, `setSecureFlag` `FLAG_SECURE`), `androidx.biometric:biometric:1.1.0`, PBKDF2-HMAC-SHA256 PIN hashes stored in Android KeyStore via `ItboxSaf`, `AppLockGate` privacy curtain + auto-lock timeout (`0s`/`30s`/`60s`/`300s`), and PIN pad overlay.
+  - Added persistent **Haptic Feedback** toggle (`AppHaptics.enabled` via `SharedPreferences`).
+  - Added customizable **Default Custody Slip Agreement Text** (`CustodyTemplateFormScreen` full-screen editor backed by `SharedPreferences` and used in `CustodyPdfService`).
+
+### Changed (Zero-Slop Monochrome Technical UI Redesign, Variation A2 Icons & Expensy-Aligned Backup Suite)
+- **Curated Neutral Ramp Design System (`app_theme.dart`, `theme_service.dart`, `main.dart`, `settings_screen.dart`, `pubspec.yaml`)**:
+  - Added `TechnicalPalette` `ThemeExtension` with 3 curated monochrome neutral ramps (**Graphite** default, **Ink**, **Warm Anodized**) across Light, Dark, and AMOLED pure-black modes.
+  - Removed `dynamic_color` dependency and 29 rainbow seed colors; kept backward-compatible `themeSeed` / `dynamicColorEnabled` alias handling in `ThemeService` for legacy backup restores.
+  - Retained all 10 font families with **Space Grotesk** as the new default (`space_grotesk`) and tabular figures (`FontFeature.tabularFigures()`).
+  - Added all missing Material component themes (`datePickerTheme`, `timePickerTheme`, `switchTheme`, `sliderTheme`, `checkboxTheme`, `progressIndicatorTheme`, `tooltipTheme`, `segmentedButtonTheme`, `chipTheme`, `tabBarTheme`, `iconTheme`) and unified motion to `kTechnicalCurve = Cubic(0.22, 1.0, 0.36, 1.0)`.
+- **Unified Reusable Technical UI Block Library — Zero Leftover Fintech Widgets (`technical_components.dart`, `technical_dropdown.dart`, `common_widgets.dart`, `app_text_field.dart`, `selection_bottom_bar.dart`)**:
+  - Deleted `lib/widgets/fintech_components.dart` and `lib/widgets/fintech_dropdown.dart` completely (`0` `Fintech*` references across `lib/`).
+  - Consolidated all reusable UI blocks in `technical_components.dart` & `technical_dropdown.dart`: `TechnicalHeader`, `TechnicalAppBar`, `TechnicalIconButton`, `TechnicalActionButton`, `TechnicalSegmentedControl`, `TechnicalSectionCard`, `TechnicalListTile`, `TechnicalMetricTile`, `TechnicalFab`, `TechnicalExtendedFab`, `TechnicalFilterPill`, `TechnicalFilterBar`, `TechnicalSearchBar`, `TechnicalDropdown`, `showTechnicalBottomSheet`, `showTechnicalEmployeePicker`, `TechnicalGridCard`, `TechnicalSpecRow`, `TechnicalSecretRow`, `showTechnicalInspectorSheet` (with 2-column action wrapping for 4+ actions), `TechnicalBottomSlotBar` (with fixed 36px tab height preventing `bottomNavigationBar` expansion), `TechnicalThumbSearchBar`, `TechnicalSearchSelectionBar`, `TechnicalCapacityBar`, `TechnicalTimelineItem`, `showTechnicalDatePickerSheet`, `showTechnicalDateRangePickerSheet`, and `showTechnicalTimeWheelSheet`.
+  - Migrated all 7 inventory screens, `BorrowedScreen`, `LogsScreen`, `EmailsScreen`, `EmployeesScreen`, `ExpensesScreen` (2-column grid per month group), `BillsScreen`, `SubscriptionsScreen`, `AccountsPasswordsScreen`, `WifiNetworksScreen`, `CustodyDocumentsScreen`, `DocumentsVaultScreen`, `VendorContactsScreen`, `StaticIpListScreen`, `SwitchPatchMatrixScreen`, `Employee360Screen`, `ActivityFeedScreen`, `DeviceMaintenanceScreen`, `MaintenanceCalendarScreen`, all 23 form screens, and all network/settings/scanner screens to the unified Technical blocks.
+  - Removed all 4 remaining `PopupMenuButton`s (`EmployeesScreen`, `AccountsPasswordsScreen`, `WifiNetworksScreen`, `SwitchPatchMatrixScreen`), eliminated duplicate FABs on embedded root tabs via `HomeShellScope`, moved all multi-select bars to the top `TechnicalSearchSelectionBar`, and moved `LabelExportScreen`, `NetworkDiagnosticsScreen`, and `UnitConverterScreen` sub-tabs into bottom thumb-zone `TechnicalBottomSlotBar`s.
+  - Added widget test suite `test/technical_ui_blocks_test.dart` covering morphing search/selection, 2-column grid + 4/5-action inspector sheet, narrow-viewport (320dp/360dp) + 1.3x text-scale overflow resilience, segmented controls, dropdowns, and bottom slot bars across Light, Dark, and AMOLED ramps.
+  - Hardened `TechnicalGridCard` (flexible middle column preventing bottom `RenderFlex` overflow at 360dp / 1.3x text scale), `showTechnicalInspectorSheet` (wrapping tag + status header that renders `statusLabel` even when `tag` is null/empty without horizontal overflow), `HomeScreen.onSwitchTab` (propagating `subTab` to Inventory categories), `NetworkScannerScreen` (fixed invisible white text on light `TechnicalSectionCard`, invisible Dark-mode scan button text, raw `Chip`, and raw `showModalBottomSheet`s), and neutralized all remaining `AppColors.primary` Dark/AMOLED contrast defects, rainbow `Color(0x...)`/`Colors.*` form/settings accents, and white-on-light loading spinners across all form, settings, data hub, onboarding, diagnostics, and scanner screens.
+  - Deleted obsolete `rounded_square_border.dart`.
+  - Restyled `showCurrencyPicker` to a monochrome bottom sheet and neutralized `VaultDocument.colorForCategory`.
+  - Replaced all 12 native Material `showDatePicker` / `showTimePicker` / `showDateRangePicker` calls across 9 screens with `showTechnicalDatePickerSheet`, `showTechnicalTimeWheelSheet`, and `showTechnicalDateRangePickerSheet`.
+  - Added `showTechnicalDialog` in `common_widgets.dart`, routed `showCurrencyPicker` through `showTechnicalBottomSheet`, normalized 101 `FontWeight.w700/w800/w900` weights to `w500`/`w600`, and zeroed the final 3 tracked `letterSpacing` sites.
+  - Wired `DataHubScreen` (full/selective backup & restore) and `OnboardingScreen` (restore) end-to-end to `exportBackupArtifact()`, `inspectBackupBytes()`, and `restoreFromBackupBytes()` (portable `.zip` + compact binary `ITBOX_ENC_V1` `.enc`, with legacy `.json` / `.itbox.enc` fallback).
+  - Removed all 17 remaining inline `BoxShadow(` declarations across `lib/screens/` (only `TechnicalPalette.floatingShadow` remains on floating dock/sheet chrome).
+  - Cleaned 33 screen/form files to sentence-case `SectionLabel`s and plain snackbar copy (no `!` or emoji prefixes).
+- **2-Layer Animated Bottom Shell & Asymmetric + Timeline Dashboard (`home_screen.dart`, `dashboard_screen.dart`, `inventory_screen.dart`, `activity_screen.dart`, `more_screen.dart`)**:
+  - Replaced rainbow `NavigationBar` with Split Floating Dock (5-tab monochrome capsule + detached contextual `+` squircle button opening the 7-action `QuickCreateSheet` on Dashboard/More or the active tab's Add Form).
+  - Upper animated slot smoothly morphs between Dashboard Thumb Search+QR, Inventory 7-category sub-tabs, and Activity Borrows/Tickets sub-tabs, collapsing cleanly on Emails/More and hiding the 5-tab capsule when the soft keyboard opens.
+  - Redesigned `DashboardScreen` with minimal org header (no `"Offline DB"` subtitle), Hero Fleet Availability 18-segment capacity bar, asymmetric 60/40 Monthly Burn chart + Scan QR / LAN sweep tiles, and chronological Operations Timeline.
+  - Redesigned `MoreScreen` with sentence-case section titles and a monochrome 2-column tile grid.
+- **Variation A2 App & Notification Icons (`assets/icon/`, `android/app/src/main/res/`)**:
+  - Generated 1024×1024 **Variation A2 (Network Switch & Wi-Fi Ops Case)** assets: `app_icon.png`, `app_icon_foreground.png`, `app_icon_background.png`, `app_icon_mono.png`, and 96×96 `drawable/ic_stat_mono.png`.
+  - Regenerated all `mipmap-*` densities (normal, round, adaptive, monochrome) via `flutter_launcher_icons`, removed stale `drawable-*/ic_launcher_*.png` duplicates, synced `values/colors.xml` & `values-night/colors.xml`, updated `mipmap-anydpi-v26/ic_launcher_round.xml` to reference the new `@drawable/ic_launcher_*` Variation A2 layers (matching `ic_launcher.xml`), deleted stale October 2026 `mipmap-*/ic_launcher_foreground.png` & `monochrome.png` files, and regenerated circular `mipmap-*/ic_launcher_round.png` from `assets/icon/app_icon.png`.
+  - Added `android/app/src/main/res/raw/keep.xml` (`tools:keep="@drawable/ic_stat_mono"`) so R8 resource shrinking preserves the Dart-referenced notification small icon in release APKs, and switched `NotificationService` & `AutoBackupService` from `'@drawable/ic_stat_mono'` to bare `'ic_stat_mono'`.
+  - Fixed `AutoBackupService` failure notification icon (`@mipmap/ic_launcher` → `ic_stat_mono`) and set neutral graphite accent `#141415` across all notification channels.
+  - Replaced `FadeTransition` wrappers around complex/shadowed subtrees in `home_screen.dart` (`FadeIndexedStack` and the upper floating dock `AnimatedSwitcher`) with `SlideTransition` + `RepaintBoundary` (with properly disposed `CurvedAnimation`) and `ClipRect` + `SizeTransition` to eliminate Impeller's `SetInheritedOpacity` validation errors on device.
+  - Verified split-per-ABI release APKs (`armeabi-v7a`: **34.8 MB**, `arm64-v8a`: **37.8 MB**, `x86_64`: **40.1 MB**), installed `arm64-v8a` on device `A059` (`001481519000478`), and confirmed clean launch (`pidof com.ma.itbox` = `17565`) with zero app crashes, notification errors, or `RenderFlex` overflows in `adb logcat`.
+- **Monochrome Exports (`pdf_base_helper.dart`, `excel_service.dart`)**:
+  - Updated `PdfBaseHelper.buildBrandedHeader` to clean graphite hairline styling and `ExcelService` headers/zebra rows to `#171717` / `#F4F4F5`.
+- **Expensy-Aligned Backup & Restore Suite (`archive: ^3.6.1`, `backup_builder.dart`, `backup_validator.dart`, `backup_crypto_service.dart`, `auto_backup_service.dart`, `database_helper.dart`)**:
+  - Added `BackupBuilder` producing portable per-organization `.zip` archives (`backup.json` + raw `vault/`, `receipts/`, `custody/`, `branding/`).
+  - Upgraded `BackupCryptoService` with compact binary `ITBOX_ENC_V1` `.enc` encryption while retaining legacy JSON-envelope `.itbox.enc` read compatibility.
+  - Added `BackupValidator` with foreign-key orphan and missing-attachment checks (`RestorePreview`).
+  - Hardened `AutoBackupService` with per-org in-process Future coalescing, PID-tagged cross-process stale lock (`120s`), 2:00 AM cycle-aware deduplication, clock-skew/timezone guards, and `.part` temp-file exclusion.
+  - Added unit tests `test/expensy_backup_suite_test.dart` and `test/technical_theme_test.dart`.
+
+### Changed (Toolchain, Flutter 3.50 Decoupled UI, Android Build Stack & Dependencies)
+- **Version Bump (`pubspec.yaml`, `DatabaseHelper`, `BackupCryptoService`)**: Updated toolchain and dependencies (originally staged as 1.2.1+8, now released in **2.0.0+9**).
+- **Flutter 3.50 / Dart 3.14 Decoupled UI Migration (`lib/`, `test/`, `pubspec.yaml`)**:
+  - Verified against **Flutter 3.50.3** and **Dart 3.14.3**.
+  - Added direct dependencies on `material_ui: ^1.14.0` and `cupertino_ui: ^1.1.8` and migrated 81 Dart files across `lib/` and `test/` from deprecated `package:flutter/material.dart` / `package:flutter/cupertino.dart` imports.
+- **Dependency Upgrades (`pubspec.yaml`, `pubspec.lock`)**:
+  - Upgraded 94 dependencies including major bumps: `flutter_local_notifications` (`^23.2.0`), `google_fonts` (`^9.0.0`), `dynamic_color` (`^2.1.0`), `signature` (`^6.4.0`), plus minor/patch bumps (`drift: ^2.36.0`, `drift_dev: ^2.36.0`, `build_runner: ^2.17.2`, `file_picker: ^13.6.3`, `fl_chart: ^1.3.2`, `mobile_scanner: ^7.5.1`, `network_info_plus: ^8.2.2`, `path_provider: ^2.1.7`, `shared_preferences: ^2.5.6`, `timezone: ^0.11.2`, `url_launcher: ^6.3.3`, `crypto: ^3.0.8`).
+  - Kept `pdf: ^3.12.0` and `printing: ^5.14.3` pinned because `printing >=5.15.0` / `pdf >=3.13.0` require `xml ^7.0.1`, which conflicts with `excel ^4.0.6` (`xml >=5.0.0 <7.0.0`).
+- **Migrated Off Vendored `workmanager` Override (`pubspec.yaml`, `AutoBackupService`, `WorkmanagerService`)**:
+  - Removed `dependency_overrides` and deleted the vendored `plugins/workmanager` directory in favor of upstream `workmanager: ^0.10.10`.
+  - Updated `NetworkType.not_required` to `NetworkType.notRequired` in `AutoBackupService` and removed deprecated `isInDebugMode: false` from `WorkmanagerService.initialize()`.
+  - Note: `workmanager_android 0.10.9` still applies legacy Kotlin Gradle Plugin (KGP) and emits a future-deprecation warning under AGP 9 Built-in Kotlin.
+- **Android Build Stack Upgrade (`gradle-wrapper.properties`, `settings.gradle`, `build.gradle`, `app/build.gradle`, `plugins/itbox_saf`)**:
+  - Upgraded **Gradle** `9.3.1` → `9.9.4`, **AGP** `9.1.0` → `9.5.3`, and **Kotlin** `2.4.0` → `2.5.0`.
+  - Aligned `plugins/itbox_saf/android/build.gradle` to AGP `9.5.3` and `compileSdk 36`.
+  - Set `compileSdk = 37` in `android/app/build.gradle` (required by `flutter_local_notifications 23.x`) and guarded `android/build.gradle` subproject override so plugins requesting `compileSdk >= 36` are never downgraded.
+  - Set `ndkVersion = "30.0.15729638"` in `android/app/build.gradle` and subprojects to use the locally installed NDK r30 (`30.0.15729638-beta2`) after `sdkmanager` failed to download `28.2.13676358`.
+- **Lint & Codegen Cleanup**:
+  - Regenerated Drift code with `dart run build_runner build` (`build_runner 2.17.2`; 236 outputs; `--delete-conflicting-outputs` removed upstream).
+  - Fixed 5 `prefer_const_constructors` infos in `plugins/itbox_saf/lib/itbox_saf.dart` and `test/custody_and_vault_test.dart`.
+- **Verification**: `flutter analyze` (**0 issues**), `flutter test` (**56/56 passed** across all 10 test files), `flutter build apk --release` (**98.0 MB** universal APK), and `flutter build apk --release --split-per-abi` (`armeabi-v7a`: **35.6 MB**, `arm64-v8a`: **38.6 MB**, `x86_64`: **40.9 MB**) with R8 shrinking and ProGuard.
+
+---
+
 ## [1.2.0] - 2026-11-25
+
+### Added (QR Code Scanner Suite — Dashboard Shortcut, Asset Hub, Scan-to-Fill, Wi-Fi Importer & Custody Verification)
+- **QR Payload Router (`QrPayloadService`)**: Added `lib/services/qr_payload_service.dart` classifying scanned strings into typed `CustodyQrPayload` (`itbox://custody/<docNumber>` & standalone `CUST-...`), `WifiQrPayload` (`WIFI:S:...;T:...;P:...;H:...;;` with full unescaping), and `AssetQrPayload` fallbacks, covered by `test/qr_payload_service_test.dart`.
+- **Dashboard Quick Scan Shortcut (`DashboardScreen`)**: Added a top-right QR scanner `FintechCircleButton` in `DashboardScreen`'s `FintechAppBar`.
+- **Actionable Asset Lookup Hub (`BarcodeScannerScreen`)**: Upgraded asset scan results to display full metadata with **Edit Asset** for known hardware, and **Register New Asset** (7-category picker pre-filling `initialCode`) + **Copy Code** for unknown codes.
+- **Scan-to-Fill in All 7 Inventory Forms**: Wired `BarcodeScannerScreen(returnCodeOnly: true)` as a trailing QR scan button and added optional `initialCode` support across `LaptopFormScreen`, `NetworkDeviceFormScreen`, `MiFiFormScreen` (tag & number), `AccessPointFormScreen`, `PrinterFormScreen`, `ElectronicFormScreen`, and `OtherDeviceFormScreen`.
+- **Wi-Fi QR Code Importer (`BarcodeScannerScreen`, `WifiNetworkFormScreen`)**: Added `_WifiQrPreviewSheet` with masked `credentialFont()` password reveal + 30-second auto-obscure timer, duplicate SSID detection across `wifi_networks`, `network_devices`, and `mifis` (with **View / Edit** jump), **Copy Password**, and **Save to Wi-Fi Vault** (`initialSsid` / `initialPassword` pre-fill).
+- **Custody Document Verification & Quick Recall (`CustodyPdfService`, `BarcodeScannerScreen`)**: Embedded a compact `itbox://custody/<documentNumber>` verification QR code in the footer of generated Custody Slip PDFs and added a **Verified Custody Slip** scan bottom sheet with **Open Record** (`CustodyDocumentsScreen`) and **View PDF** (`DocumentViewerScreen` / `ensureCustodyPdfFile`).
 
 ### Changed
 - **README**: Removed the Frequently Asked Questions section and navigation link from `README.md` to match `README_TEMPLATE.md`.

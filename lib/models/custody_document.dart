@@ -1,7 +1,6 @@
 // lib/models/custody_document.dart
 import 'dart:convert';
 import 'dart:typed_data';
-import 'package:intl/intl.dart';
 
 class CustodyItem {
   final String deviceType;
@@ -126,11 +125,9 @@ class CustodyDocument {
     return jsonEncode(items.map((e) => e.toJson()).toList());
   }
 
-  static String generateDocumentNumber({DateTime? now}) {
-    final dt = now ?? DateTime.now();
-    final datePart = DateFormat('yyyyMMdd').format(dt);
-    final seqPart = (dt.millisecondsSinceEpoch % 1000).toString().padLeft(3, '0');
-    return 'CUS-$datePart-$seqPart';
+  static String generateDocumentNumber({int sequence = 1}) {
+    final seqPart = sequence.toString().padLeft(4, '0');
+    return 'CUS-$seqPart';
   }
 
   CustodyDocument copyWith({

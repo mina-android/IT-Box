@@ -1,12 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../database/database_helper.dart';
 import '../../models/electronic.dart';
 import '../../widgets/common_widgets.dart';
-import '../../theme/app_theme.dart';
 
 class ElectronicFormScreen extends StatefulWidget {
   final Electronic? electronic;
-  const ElectronicFormScreen({super.key, this.electronic});
+  final String? initialCode;
+  const ElectronicFormScreen({super.key, this.electronic, this.initialCode});
   @override
   State<ElectronicFormScreen> createState() => _ElectronicFormScreenState();
 }
@@ -17,8 +17,8 @@ class _ElectronicFormScreenState extends State<ElectronicFormScreen> {
   final _db = DatabaseHelper();
   bool _saving = false;
 
-  late final _num =
-      TextEditingController(text: widget.electronic?.deviceNumber ?? '');
+  late final _num = TextEditingController(
+      text: widget.electronic?.deviceNumber ?? widget.initialCode ?? '');
   late final _name =
       TextEditingController(text: widget.electronic?.deviceName ?? '');
   late final _details =
@@ -70,7 +70,7 @@ class _ElectronicFormScreenState extends State<ElectronicFormScreen> {
       if (!mounted) {
         return;
       }
-      showSnack(context, 'Device saved successfully!');
+      showSnack(context, 'Device saved');
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) {
@@ -112,7 +112,7 @@ class _ElectronicFormScreenState extends State<ElectronicFormScreen> {
     final isNew = widget.electronic == null;
 
     return Scaffold(
-      appBar: FintechAppBar(
+      appBar: TechnicalAppBar(
         title: isNew ? 'Add Electronic Device' : 'Edit Electronic Device',
       ),
       body: GestureDetector(
@@ -127,8 +127,8 @@ class _ElectronicFormScreenState extends State<ElectronicFormScreen> {
                   ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 40),
               children: [
-                const SectionLabel('DEVICE IDENTITY'),
-                FintechGroupedCard(
+                const SectionLabel('Device identity'),
+                TechnicalSectionCard(
                   children: [
                     _buildField(
                       controller: _num,
@@ -150,15 +150,15 @@ class _ElectronicFormScreenState extends State<ElectronicFormScreen> {
                     ),
                   ],
                 ),
-                const SectionLabel('BORROWING POLICY'),
-                FintechGroupedCard(
+                const SectionLabel('Borrowing policy'),
+                TechnicalSectionCard(
                   children: [
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: const Text(
                         'Exclude from borrowing list',
                         style: TextStyle(
-                            fontWeight: FontWeight.w700, fontSize: 14),
+                            fontWeight: FontWeight.w500, fontSize: 14),
                       ),
                       subtitle: const Text(
                         'Prevent employees from checking out this device',
@@ -172,30 +172,23 @@ class _ElectronicFormScreenState extends State<ElectronicFormScreen> {
                 const SizedBox(height: 16),
                 SizedBox(
                   height: 52,
-                  child: FilledButton.icon(
+                  child: ElevatedButton.icon(
                     onPressed: _saving ? null : _save,
                     icon: _saving
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 20,
                             height: 20,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Colors.white,
+                              color: Theme.of(context).colorScheme.onPrimary,
                             ),
                           )
                         : const Icon(Icons.check_circle_outline_rounded, size: 20),
                     label: Text(
                       isNew ? 'Save Electronic' : 'Update Electronic',
                       style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.2,
-                      ),
-                    ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.electronicColor,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ),

@@ -1,5 +1,5 @@
 // lib/screens/accounts_passwords/account_password_form_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../database/database_helper.dart';
 import '../../models/account_password.dart';
 import '../../theme/app_theme.dart';
@@ -94,7 +94,7 @@ class _AccountPasswordFormScreenState extends State<AccountPasswordFormScreen> {
     final cs = theme.colorScheme;
 
     return Scaffold(
-      appBar: FintechAppBar(
+      appBar: TechnicalAppBar(
         title: isEdit ? 'Edit Credentials' : 'Add Platform Account',
         subtitle: isEdit ? 'Update platform login details' : 'Store offline account credentials',
       ),
@@ -109,8 +109,8 @@ class _AccountPasswordFormScreenState extends State<AccountPasswordFormScreen> {
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(18, 12, 18, 40),
               children: [
-                const SectionLabel('CREDENTIAL DETAILS'),
-                FintechGroupedCard(
+                const SectionLabel('Credential details'),
+                TechnicalSectionCard(
                   children: [
                     AppTextField(
                       controller: _platformCtrl,
@@ -158,15 +158,18 @@ class _AccountPasswordFormScreenState extends State<AccountPasswordFormScreen> {
                 ElevatedButton.icon(
                   onPressed: _saving ? null : _save,
                   icon: _saving
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Theme.of(context).colorScheme.onPrimary,
+                          ),
                         )
                       : const Icon(Icons.check_rounded, size: 20),
                   label: Text(
                     isEdit ? 'Save Changes' : 'Save Account Credentials',
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                    style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 16),
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: theme.colorScheme.primary,

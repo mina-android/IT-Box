@@ -1,13 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../database/database_helper.dart';
 import '../../models/mifi.dart';
 import '../../widgets/common_widgets.dart';
 
-const Color _mifiColor = Color(0xFFD97706);
-
 class MiFiFormScreen extends StatefulWidget {
   final MiFi? mifi;
-  const MiFiFormScreen({super.key, this.mifi});
+  final String? initialCode;
+  const MiFiFormScreen({super.key, this.mifi, this.initialCode});
   @override
   State<MiFiFormScreen> createState() => _MiFiFormScreenState();
 }
@@ -20,8 +19,8 @@ class _MiFiFormScreenState extends State<MiFiFormScreen> {
   bool _showWifi = false;
   bool _showAdmin = false;
 
-  late final _num =
-      TextEditingController(text: widget.mifi?.deviceNumber ?? '');
+  late final _num = TextEditingController(
+      text: widget.mifi?.deviceNumber ?? widget.initialCode ?? '');
   late final _model = TextEditingController(text: widget.mifi?.model ?? '');
   late final _phone =
       TextEditingController(text: widget.mifi?.phoneNumber ?? '');
@@ -100,7 +99,7 @@ class _MiFiFormScreenState extends State<MiFiFormScreen> {
       if (!mounted) {
         return;
       }
-      showSnack(context, 'MiFi saved successfully!');
+      showSnack(context, 'MiFi saved');
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) {
@@ -142,7 +141,7 @@ class _MiFiFormScreenState extends State<MiFiFormScreen> {
     final isNew = widget.mifi == null;
 
     return Scaffold(
-      appBar: FintechAppBar(
+      appBar: TechnicalAppBar(
         title: isNew ? 'Add MiFi' : 'Edit MiFi',
       ),
       body: GestureDetector(
@@ -157,8 +156,8 @@ class _MiFiFormScreenState extends State<MiFiFormScreen> {
                   ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 40),
               children: [
-                const SectionLabel('DEVICE IDENTITY'),
-                FintechGroupedCard(
+                const SectionLabel('Device identity'),
+                TechnicalSectionCard(
                   children: [
                     _buildField(
                       controller: _num,
@@ -180,8 +179,8 @@ class _MiFiFormScreenState extends State<MiFiFormScreen> {
                   ],
                 ),
 
-                const SectionLabel('SIM & CARRIER'),
-                FintechGroupedCard(
+                const SectionLabel('Sim & carrier'),
+                TechnicalSectionCard(
                   children: [
                     _buildField(
                       controller: _phone,
@@ -207,8 +206,8 @@ class _MiFiFormScreenState extends State<MiFiFormScreen> {
                   ],
                 ),
 
-                const SectionLabel('WIFI CREDENTIALS'),
-                FintechGroupedCard(
+                const SectionLabel('Wifi credentials'),
+                TechnicalSectionCard(
                   children: [
                     _buildField(
                       controller: _wifi,
@@ -260,15 +259,15 @@ class _MiFiFormScreenState extends State<MiFiFormScreen> {
                   ],
                 ),
 
-                const SectionLabel('BORROWING POLICY'),
-                FintechGroupedCard(
+                const SectionLabel('Borrowing policy'),
+                TechnicalSectionCard(
                   children: [
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: const Text(
                         'Exclude from Borrowing',
                         style: TextStyle(
-                            fontWeight: FontWeight.w700, fontSize: 14),
+                            fontWeight: FontWeight.w500, fontSize: 14),
                       ),
                       subtitle: const Text(
                         'Keep as permanent office hotspot, not available for employee checkout',
@@ -283,30 +282,23 @@ class _MiFiFormScreenState extends State<MiFiFormScreen> {
                 const SizedBox(height: 16),
                 SizedBox(
                   height: 52,
-                  child: FilledButton.icon(
+                  child: ElevatedButton.icon(
                     onPressed: _saving ? null : _save,
                     icon: _saving
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 20,
                             height: 20,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Colors.white,
+                              color: Theme.of(context).colorScheme.onPrimary,
                             ),
                           )
                         : const Icon(Icons.check_circle_outline_rounded, size: 20),
                     label: Text(
                       isNew ? 'Save MiFi' : 'Update MiFi',
                       style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.2,
-                      ),
-                    ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _mifiColor,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ),

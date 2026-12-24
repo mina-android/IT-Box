@@ -1,6 +1,6 @@
 // lib/screens/network_tools/cidr_calculator_screen.dart
 import 'dart:math';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
 
@@ -79,7 +79,7 @@ class _CidrCalculatorScreenState extends State<CidrCalculatorScreen> {
     final cs = theme.colorScheme;
 
     return Scaffold(
-      appBar: const FintechAppBar(
+      appBar: const TechnicalAppBar(
         title: 'Subnet Calculator',
         subtitle: 'IPv4 subnet boundaries & host capacity',
       ),
@@ -88,7 +88,7 @@ class _CidrCalculatorScreenState extends State<CidrCalculatorScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            FintechGroupedCard(
+            TechnicalSectionCard(
               title: 'IP & Prefix Configuration',
               children: [
                 AppTextField(
@@ -127,7 +127,7 @@ class _CidrCalculatorScreenState extends State<CidrCalculatorScreen> {
             ),
             const SizedBox(height: 16),
             if (_result != null) ...[
-              FintechHeroCard(
+              TechnicalSectionCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -144,7 +144,7 @@ class _CidrCalculatorScreenState extends State<CidrCalculatorScreen> {
                       '${_result!['usableHosts']} Hosts',
                       style: TextStyle(
                         fontSize: 22,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
@@ -160,7 +160,7 @@ class _CidrCalculatorScreenState extends State<CidrCalculatorScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              FintechGroupedCard(
+              TechnicalSectionCard(
                 title: 'Subnet Details',
                 children: [
                   _detailRow('Network Address', _result!['network']),

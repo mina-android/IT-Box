@@ -53,59 +53,68 @@ class PdfBaseHelper {
     String? rightTitle,
     String? rightSubtitle,
     pw.MemoryImage? logoImage,
-    PdfColor accentColor = PdfColors.blue900,
+    PdfColor accentColor = const PdfColor.fromInt(0xFF171717),
   }) {
-    return pw.Row(
-      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: pw.CrossAxisAlignment.center,
-      children: [
-        pw.Row(
-          children: [
-            if (logoImage != null)
-              pw.Container(
-                width: 44,
-                height: 44,
-                margin: const pw.EdgeInsets.only(right: 12),
-                child: pw.Image(logoImage, fit: pw.BoxFit.contain),
-              ),
-            pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                pw.Text(
-                  companyName.toUpperCase(),
-                  style: pw.TextStyle(
-                    fontSize: 18,
-                    fontWeight: pw.FontWeight.bold,
-                    color: accentColor,
+    const effectiveInk = PdfColor.fromInt(0xFF171717);
+    const mutedInk = PdfColor.fromInt(0xFF737373);
+    const borderInk = PdfColor.fromInt(0xFFE4E4E7);
+    return pw.Container(
+      padding: const pw.EdgeInsets.only(bottom: 10),
+      decoration: const pw.BoxDecoration(
+        border: pw.Border(bottom: pw.BorderSide(color: borderInk, width: 1)),
+      ),
+      child: pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: pw.CrossAxisAlignment.center,
+        children: [
+          pw.Row(
+            children: [
+              if (logoImage != null)
+                pw.Container(
+                  width: 40,
+                  height: 40,
+                  margin: const pw.EdgeInsets.only(right: 12),
+                  child: pw.Image(logoImage, fit: pw.BoxFit.contain),
+                ),
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text(
+                    companyName,
+                    style: pw.TextStyle(
+                      fontSize: 16,
+                      fontWeight: pw.FontWeight.bold,
+                      color: effectiveInk,
+                    ),
                   ),
-                ),
-                pw.Text(
-                  subtitle,
-                  style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
-                ),
-              ],
-            ),
-          ],
-        ),
-        pw.Column(
-          crossAxisAlignment: pw.CrossAxisAlignment.end,
-          children: [
-            pw.Text(
-              rightTitle ?? title,
-              style: pw.TextStyle(
-                fontSize: 12,
-                fontWeight: pw.FontWeight.bold,
-                color: PdfColors.blueGrey800,
+                  pw.Text(
+                    subtitle,
+                    style: const pw.TextStyle(fontSize: 9.5, color: mutedInk),
+                  ),
+                ],
               ),
-            ),
-            if (rightSubtitle != null && rightSubtitle.isNotEmpty)
+            ],
+          ),
+          pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.end,
+            children: [
               pw.Text(
-                rightSubtitle,
-                style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600),
+                rightTitle ?? title,
+                style: pw.TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: pw.FontWeight.bold,
+                  color: effectiveInk,
+                ),
               ),
-          ],
-        ),
-      ],
+              if (rightSubtitle != null && rightSubtitle.isNotEmpty)
+                pw.Text(
+                  rightSubtitle,
+                  style: const pw.TextStyle(fontSize: 8.5, color: mutedInk),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

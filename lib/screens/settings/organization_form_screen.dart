@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../services/company_service.dart';
 import '../../theme/app_theme.dart';
@@ -90,7 +90,7 @@ class _OrganizationFormScreenState extends State<OrganizationFormScreen> {
     final cs = theme.colorScheme;
 
     return Scaffold(
-      appBar: const FintechAppBar(
+      appBar: const TechnicalAppBar(
         title: 'New Organization',
         subtitle: 'Isolated database & identity',
       ),
@@ -101,8 +101,8 @@ class _OrganizationFormScreenState extends State<OrganizationFormScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
             children: [
-              const SectionLabel('ORGANIZATION IDENTITY'),
-              FintechGroupedCard(
+              const SectionLabel('Organization identity'),
+              TechnicalSectionCard(
                 title: 'Profile & Database',
                 icon: Icons.corporate_fare_rounded,
                 children: [
@@ -152,7 +152,7 @@ class _OrganizationFormScreenState extends State<OrganizationFormScreen> {
                           children: [
                             const Text(
                               'Organization Logo (Optional)',
-                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                              style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -168,7 +168,7 @@ class _OrganizationFormScreenState extends State<OrganizationFormScreen> {
                       const SizedBox(width: 8),
                       if (_logoPath.isNotEmpty)
                         IconButton(
-                          icon: const Icon(Icons.delete_outline_rounded, color: Colors.red),
+                          icon: Icon(Icons.delete_outline_rounded, color: TechnicalPalette.of(context).negative),
                           tooltip: 'Remove Logo',
                           onPressed: () => setState(() => _logoPath = ''),
                         ),
@@ -189,8 +189,8 @@ class _OrganizationFormScreenState extends State<OrganizationFormScreen> {
                 ],
               ),
               const SizedBox(height: 18),
-              const SectionLabel('ACTIVATION'),
-              FintechGroupedCard(
+              const SectionLabel('Activation'),
+              TechnicalSectionCard(
                 title: 'Switch Behaviour',
                 icon: Icons.swap_horiz_rounded,
                 children: [
@@ -203,7 +203,7 @@ class _OrganizationFormScreenState extends State<OrganizationFormScreen> {
                     ),
                     title: const Text(
                       'Switch Immediately',
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                      style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
                     ),
                     subtitle: Text(
                       'Activate this organization now without losing existing data',
@@ -221,21 +221,22 @@ class _OrganizationFormScreenState extends State<OrganizationFormScreen> {
               ElevatedButton.icon(
                 onPressed: _saving ? null : _save,
                 icon: _saving
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: TechnicalPalette.of(context).primaryOnFill,
+                        ),
                       )
                     : const Icon(Icons.check_circle_outline_rounded),
                 label: Text(
                   _saving ? 'Creating...' : 'Create Organization',
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                  style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
                   minimumSize: const Size.fromHeight(52),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
               ),
             ],

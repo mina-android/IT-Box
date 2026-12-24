@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
@@ -9,8 +9,6 @@ import '../../models/expense.dart';
 import '../../services/currency_service.dart';
 import '../../services/document_storage_service.dart';
 import '../../widgets/common_widgets.dart';
-
-const Color _expenseColor = Color(0xFF10B981);
 
 class ExpenseFormScreen extends StatefulWidget {
   final Expense? expense;
@@ -55,7 +53,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
-    final picked = await showDatePicker(
+    final picked = await showTechnicalDatePickerSheet(
       context: context,
       initialDate: _date.isAfter(now) ? now : _date,
       firstDate: DateTime(2020),
@@ -152,7 +150,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
       if (!mounted) {
         return;
       }
-      showSnack(context, 'Expense saved successfully!');
+      showSnack(context, 'Expense saved');
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) {
@@ -172,7 +170,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: FintechAppBar(
+      appBar: TechnicalAppBar(
         title: isEdit ? 'Edit Expense' : 'Add Expense',
       ),
       body: GestureDetector(
@@ -187,8 +185,8 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
                   ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 40),
               children: [
-                const SectionLabel('TRANSACTION AMOUNT & DATE'),
-                FintechGroupedCard(
+                const SectionLabel('Transaction amount & date'),
+                TechnicalSectionCard(
                   children: [
                     AppTextField(
                       controller: _price,
@@ -202,10 +200,10 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
                             widthFactor: 1,
                             child: Text(
                               CurrencyService().currency,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
                                 fontSize: 15,
-                                color: _expenseColor,
+                                color: Theme.of(context).colorScheme.primary,
                               ),
                             ),
                           ),
@@ -261,7 +259,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
                                 Text(
                                   DateFormat('EEEE, d MMMM yyyy').format(_date),
                                   style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w500,
                                     fontSize: 14,
                                   ),
                                 ),
@@ -281,8 +279,8 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
                   ],
                 ),
 
-                const SectionLabel('EXPENSE DESCRIPTION'),
-                FintechGroupedCard(
+                const SectionLabel('Expense description'),
+                TechnicalSectionCard(
                   children: [
                     AppTextField(
                       controller: _item,
@@ -308,12 +306,12 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
 
                 const SizedBox(height: 18),
                 const SectionLabel('RECEIPT ATTACHMENT (OPTIONAL)'),
-                FintechGroupedCard(
+                TechnicalSectionCard(
                   children: [
                     if (_receiptPath.isNotEmpty) ...[
                       Row(
                         children: [
-                          const Icon(Icons.attach_file_rounded, color: _expenseColor, size: 20),
+                          Icon(Icons.attach_file_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
@@ -324,7 +322,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
                             ),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.close_rounded, size: 18, color: Colors.red),
+                            icon: Icon(Icons.close_rounded, size: 18, color: Theme.of(context).colorScheme.error),
                             onPressed: () => setState(() {
                               _receiptPath = '';
                               _receiptNeedsCopy = false;
@@ -358,30 +356,23 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
                 const SizedBox(height: 28),
                 SizedBox(
                   height: 52,
-                  child: FilledButton.icon(
+                  child: ElevatedButton.icon(
                     onPressed: _saving ? null : _save,
                     icon: _saving
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 20,
                             height: 20,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Colors.white,
+                              color: Theme.of(context).colorScheme.onPrimary,
                             ),
                           )
                         : const Icon(Icons.check_circle_outline_rounded, size: 20),
                     label: Text(
                       isEdit ? 'Update Expense' : 'Record Expense',
                       style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.2,
-                      ),
-                    ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _expenseColor,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ),

@@ -55,7 +55,7 @@ class PdfReportService {
           pw.SizedBox(height: 12),
           pw.Center(
             child: pw.Text(
-              'IT BOX — FINANCIAL SUMMARY REPORT',
+              'IT BOX - FINANCIAL SUMMARY REPORT',
               style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: PdfColors.black),
             ),
           ),

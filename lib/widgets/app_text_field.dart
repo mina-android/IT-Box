@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
 
 class AppTextField extends StatefulWidget {
   final TextEditingController? controller;
@@ -62,64 +63,49 @@ class _AppTextFieldState extends State<AppTextField> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final p = TechnicalPalette.of(context);
     final baseDeco = widget.decoration ?? const InputDecoration();
 
-    final fintechDecoration = baseDeco.copyWith(
+    final inputDecoration = baseDeco.copyWith(
       filled: baseDeco.filled ?? true,
-      fillColor: baseDeco.fillColor ?? theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.28),
-      contentPadding: baseDeco.contentPadding ?? const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      fillColor: baseDeco.fillColor ?? p.raised,
+      contentPadding: baseDeco.contentPadding ?? const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       border: baseDeco.border ??
           OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide(
-              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.25),
-              width: 1,
-            ),
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide(color: p.hairline, width: 1),
           ),
       enabledBorder: baseDeco.enabledBorder ??
           OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide(
-              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.25),
-              width: 1,
-            ),
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide(color: p.hairline, width: 1),
           ),
       focusedBorder: baseDeco.focusedBorder ??
           OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide(
-              color: theme.colorScheme.primary,
-              width: 1.8,
-            ),
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide(color: p.hairlineStrong, width: 1.5),
           ),
       errorBorder: baseDeco.errorBorder ??
           OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide(
-              color: theme.colorScheme.error,
-              width: 1.5,
-            ),
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide(color: p.negative, width: 1.2),
           ),
       focusedErrorBorder: baseDeco.focusedErrorBorder ??
           OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide(
-              color: theme.colorScheme.error,
-              width: 1.8,
-            ),
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide(color: p.negative, width: 1.5),
           ),
       hintStyle: baseDeco.hintStyle ??
           TextStyle(
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
+            color: p.textMuted,
             fontSize: 14,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w400,
           ),
       labelStyle: baseDeco.labelStyle ??
           TextStyle(
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
+            color: p.textSecondary,
+            fontSize: 13.5,
+            fontWeight: FontWeight.w400,
           ),
     );
 
@@ -133,12 +119,11 @@ class _AppTextFieldState extends State<AppTextField> {
       validator: widget.validator,
       textInputAction: widget.textInputAction,
       readOnly: widget.readOnly,
-      enableSuggestions: false,
-      autocorrect: false,
       style: widget.style ??
-          const TextStyle(
-            fontWeight: FontWeight.w600,
-            fontSize: 14.5,
+          TextStyle(
+            fontWeight: FontWeight.w400,
+            fontSize: 14,
+            color: p.textPrimary,
           ),
       onChanged: widget.onChanged,
       onFieldSubmitted: widget.onFieldSubmitted,
@@ -157,7 +142,7 @@ class _AppTextFieldState extends State<AppTextField> {
         }
         _didJustFocus = false;
       },
-      decoration: fintechDecoration,
+      decoration: inputDecoration,
     );
   }
 }

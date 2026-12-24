@@ -1,11 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../database/database_helper.dart';
 import '../../models/access_point.dart';
 import '../../widgets/common_widgets.dart';
 
 class AccessPointFormScreen extends StatefulWidget {
   final AccessPoint? ap;
-  const AccessPointFormScreen({super.key, this.ap});
+  final String? initialCode;
+  const AccessPointFormScreen({super.key, this.ap, this.initialCode});
   @override
   State<AccessPointFormScreen> createState() => _AccessPointFormScreenState();
 }
@@ -16,8 +17,8 @@ class _AccessPointFormScreenState extends State<AccessPointFormScreen> {
   final _db = DatabaseHelper();
   bool _saving = false;
 
-  late final _num =
-      TextEditingController(text: widget.ap?.deviceNumber ?? '');
+  late final _num = TextEditingController(
+      text: widget.ap?.deviceNumber ?? widget.initialCode ?? '');
   late final _model = TextEditingController(text: widget.ap?.model ?? '');
   late final _port = TextEditingController(text: widget.ap?.portNumber ?? '');
   late final _loc = TextEditingController(text: widget.ap?.location ?? '');
@@ -65,7 +66,7 @@ class _AccessPointFormScreenState extends State<AccessPointFormScreen> {
       if (!mounted) {
         return;
       }
-      showSnack(context, 'Access Point saved successfully!');
+      showSnack(context, 'Access Point saved');
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) {
@@ -105,7 +106,7 @@ class _AccessPointFormScreenState extends State<AccessPointFormScreen> {
     final isNew = widget.ap == null;
 
     return Scaffold(
-      appBar: FintechAppBar(
+      appBar: TechnicalAppBar(
         title: isNew ? 'Add Access Point' : 'Edit Access Point',
       ),
       body: GestureDetector(
@@ -120,8 +121,8 @@ class _AccessPointFormScreenState extends State<AccessPointFormScreen> {
                   ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 40),
               children: [
-                const SectionLabel('DEVICE IDENTITY'),
-                FintechGroupedCard(
+                const SectionLabel('Device identity'),
+                TechnicalSectionCard(
                   children: [
                     _buildField(
                       controller: _num,
@@ -137,8 +138,8 @@ class _AccessPointFormScreenState extends State<AccessPointFormScreen> {
                     ),
                   ],
                 ),
-                const SectionLabel('NETWORK PORT & LOCATION'),
-                FintechGroupedCard(
+                const SectionLabel('Network port & location'),
+                TechnicalSectionCard(
                   children: [
                     _buildField(
                       controller: _port,
@@ -155,30 +156,23 @@ class _AccessPointFormScreenState extends State<AccessPointFormScreen> {
                 const SizedBox(height: 16),
                 SizedBox(
                   height: 52,
-                  child: FilledButton.icon(
+                  child: ElevatedButton.icon(
                     onPressed: _saving ? null : _save,
                     icon: _saving
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 20,
                             height: 20,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Colors.white,
+                              color: Theme.of(context).colorScheme.onPrimary,
                             ),
                           )
                         : const Icon(Icons.check_circle_outline_rounded, size: 20),
                     label: Text(
                       isNew ? 'Save Access Point' : 'Update Access Point',
                       style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.2,
-                      ),
-                    ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF0891B2),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ),

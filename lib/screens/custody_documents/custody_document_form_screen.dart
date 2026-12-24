@@ -1,6 +1,6 @@
 // lib/screens/custody_documents/custody_document_form_screen.dart
 import 'dart:convert';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:signature/signature.dart';
 import '../../database/database_helper.dart';
@@ -114,7 +114,7 @@ class _CustodyDocumentFormScreenState extends State<CustodyDocumentFormScreen> {
     super.initState();
     final ex = widget.existing;
     _docNumCtrl = TextEditingController(
-      text: ex?.documentNumber ?? CustodyDocument.generateDocumentNumber(),
+      text: ex?.documentNumber ?? '',
     );
     _titleCtrl = TextEditingController(
       text: ex?.title ?? 'Equipment Custody Receipt',
@@ -129,7 +129,7 @@ class _CustodyDocumentFormScreenState extends State<CustodyDocumentFormScreen> {
     _agreementCtrl = TextEditingController(
       text: (ex != null && ex.agreementText.isNotEmpty)
           ? ex.agreementText
-          : CustodyDocument.defaultAgreementText,
+          : CustodyPdfService.effectiveDefaultAgreementText,
     );
     _notesCtrl = TextEditingController(text: ex?.adminNotes ?? '');
     _sigCtrl = SignatureController(
@@ -154,6 +154,19 @@ class _CustodyDocumentFormScreenState extends State<CustodyDocumentFormScreen> {
     }
 
     _loadEmployees();
+    if (ex == null) {
+      _loadNextDocNumber();
+    }
+  }
+
+  Future<void> _loadNextDocNumber() async {
+    final nextNum = await _db.generateNextCustodyDocumentNumber();
+    if (!mounted || widget.existing != null) {
+      return;
+    }
+    if (_docNumCtrl.text.trim().isEmpty) {
+      setState(() => _docNumCtrl.text = nextNum);
+    }
   }
 
   Future<void> _loadEmployees() async {
@@ -307,7 +320,7 @@ class _CustodyDocumentFormScreenState extends State<CustodyDocumentFormScreen> {
     }
 
     final searchCtrl = TextEditingController();
-    final picked = await showFintechBottomSheet<_EditableCustodyItem>(
+    final picked = await showTechnicalBottomSheet<_EditableCustodyItem>(
       context: context,
       title: 'Pick from Inventory',
       subtitle: 'Auto-fill hardware details & specifications',
@@ -350,43 +363,19 @@ class _CustodyDocumentFormScreenState extends State<CustodyDocumentFormScreen> {
                         shrinkWrap: true,
                         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 2,
-                          crossAxisSpacing: 10,
-                          mainAxisSpacing: 10,
-                          childAspectRatio: 1.35,
+                          crossAxisSpacing: 8,
+                          mainAxisSpacing: 8,
+                          childAspectRatio: 1.12,
                         ),
                         itemCount: list.length,
                         itemBuilder: (_, i) {
                           final item = list[i];
-                          final typeColor = switch (item.deviceType) {
-                            'Laptop' => AppColors.laptopColor,
-                            'Router' => AppColors.networkColor,
-                            'MiFi' => const Color(0xFF0EA5E9),
-                            'Access Point' => const Color(0xFF0891B2),
-                            'Printer' => AppColors.printerColor,
-                            'Electronic' => AppColors.electronicColor,
-                            _ => const Color(0xFF0D9488),
-                          };
-                          final typeIcon = switch (item.deviceType) {
-                            'Laptop' => Icons.laptop_mac_rounded,
-                            'Router' => Icons.router_rounded,
-                            'MiFi' => Icons.wifi_tethering_rounded,
-                            'Access Point' => Icons.cell_tower_rounded,
-                            'Printer' => Icons.print_rounded,
-                            'Electronic' => Icons.devices_rounded,
-                            _ => Icons.devices_other_rounded,
-                          };
-                          return InventoryGridCard(
-                            selected: false,
-                            leading: IconBox(
-                              icon: typeIcon,
-                              color: typeColor,
-                              size: 32,
-                            ),
-                            title: item.nameCtrl.text,
-                            subtitle: item.numberCtrl.text.isNotEmpty
-                                ? '# ${item.numberCtrl.text}'
+                          return TechnicalGridCard(
+                            tag: item.numberCtrl.text.isNotEmpty
+                                ? '#${item.numberCtrl.text}'
                                 : item.deviceType,
-                            extra: item.deviceType,
+                            title: item.nameCtrl.text,
+                            footer: item.deviceType,
                             onTap: () => Navigator.pop(ctx, item),
                           );
                         },
@@ -420,7 +409,7 @@ class _CustodyDocumentFormScreenState extends State<CustodyDocumentFormScreen> {
 
   Future<void> _pickDate(TextEditingController ctrl) async {
     final initial = DateTime.tryParse(ctrl.text) ?? DateTime.now();
-    final picked = await showDatePicker(
+    final picked = await showTechnicalDatePickerSheet(
       context: context,
       initialDate: initial,
       firstDate: DateTime(2020),
@@ -520,7 +509,7 @@ class _CustodyDocumentFormScreenState extends State<CustodyDocumentFormScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      appBar: FintechAppBar(
+      appBar: TechnicalAppBar(
         title: widget.existing == null ? 'New Custody Document' : 'Edit Custody Document',
         subtitle: 'Custom or inventory-linked receipt',
       ),
@@ -529,7 +518,7 @@ class _CustodyDocumentFormScreenState extends State<CustodyDocumentFormScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
           children: [
-            const SectionLabel('DOCUMENT METADATA'),
+            const SectionLabel('Document metadata'),
             AppTextField(
               controller: _docNumCtrl,
               decoration: const InputDecoration(
@@ -553,7 +542,7 @@ class _CustodyDocumentFormScreenState extends State<CustodyDocumentFormScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const SectionLabel('RECIPIENT INFORMATION'),
+                const SectionLabel('Recipient information'),
                 if (_employees.isNotEmpty)
                   TextButton(
                     onPressed: () => setState(() => _useCustomRecipient = !_useCustomRecipient),
@@ -564,7 +553,7 @@ class _CustodyDocumentFormScreenState extends State<CustodyDocumentFormScreen> {
             if (!_useCustomRecipient && _employees.isNotEmpty) ...[
               InkWell(
                 onTap: () async {
-                  final picked = await showFintechEmployeePicker(
+                  final picked = await showTechnicalEmployeePicker(
                     context: context,
                     employees: _employees,
                     selectedEmployeeId: _selectedEmpId,
@@ -592,7 +581,7 @@ class _CustodyDocumentFormScreenState extends State<CustodyDocumentFormScreen> {
                       return 'Tap to search employee directory...';
                     }(),
                     style: TextStyle(
-                      fontWeight: _selectedEmpId != null ? FontWeight.w700 : FontWeight.normal,
+                      fontWeight: _selectedEmpId != null ? FontWeight.w500 : FontWeight.normal,
                       color: _selectedEmpId != null
                           ? Theme.of(context).colorScheme.onSurface
                           : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.45),
@@ -680,11 +669,15 @@ class _CustodyDocumentFormScreenState extends State<CustodyDocumentFormScreen> {
                       children: [
                         Text(
                           'Item #${i + 1}',
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
                         ),
                         if (_items.length > 1)
                           IconButton(
-                            icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Colors.red),
+                            icon: Icon(
+                              Icons.delete_outline_rounded,
+                              size: 18,
+                              color: Theme.of(context).colorScheme.error,
+                            ),
                             onPressed: () {
                               setState(() {
                                 final removed = _items.removeAt(i);
@@ -695,7 +688,7 @@ class _CustodyDocumentFormScreenState extends State<CustodyDocumentFormScreen> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    FintechDropdown<String>(
+                    TechnicalDropdown<String>(
                       value: _items[i].deviceType,
                       labelText: 'Category',
                       items: _deviceTypes
@@ -740,7 +733,7 @@ class _CustodyDocumentFormScreenState extends State<CustodyDocumentFormScreen> {
                       ],
                     ),
                     const SizedBox(height: 10),
-                    FintechDropdown<String>(
+                    TechnicalDropdown<String>(
                       value: _items[i].condition,
                       labelText: 'Condition',
                       items: _conditions
@@ -760,7 +753,7 @@ class _CustodyDocumentFormScreenState extends State<CustodyDocumentFormScreen> {
                           'Custom Specs (${_items[i].specs.length})',
                           style: TextStyle(
                             fontSize: 12,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w500,
                             color: cs.onSurface.withValues(alpha: 0.65),
                           ),
                         ),
@@ -869,7 +862,7 @@ class _CustodyDocumentFormScreenState extends State<CustodyDocumentFormScreen> {
               children: [
                 const Text(
                   'Recipient Signature (Optional)',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                  style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
                 ),
                 TextButton.icon(
                   onPressed: () => _sigCtrl.clear(),
@@ -901,10 +894,13 @@ class _CustodyDocumentFormScreenState extends State<CustodyDocumentFormScreen> {
               child: ElevatedButton.icon(
                 onPressed: _saving ? null : _save,
                 icon: _saving
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Theme.of(context).colorScheme.onPrimary,
+                        ),
                       )
                     : const Icon(Icons.picture_as_pdf_rounded),
                 label: Text(_saving ? 'Generating PDF...' : 'Save & Generate PDF'),

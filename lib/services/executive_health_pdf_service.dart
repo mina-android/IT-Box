@@ -170,8 +170,8 @@ class ExecutiveHealthPdfService {
                     pw.TableRow(
                       children: [
                         pw.Padding(padding: const pw.EdgeInsets.all(6), child: pw.Text('No recent activities logged.', style: const pw.TextStyle(fontSize: 8))),
-                        pw.Padding(padding: const pw.EdgeInsets.all(6), child: pw.Text('—', style: const pw.TextStyle(fontSize: 8))),
-                        pw.Padding(padding: const pw.EdgeInsets.all(6), child: pw.Text('—', style: const pw.TextStyle(fontSize: 8))),
+                        pw.Padding(padding: const pw.EdgeInsets.all(6), child: pw.Text('-', style: const pw.TextStyle(fontSize: 8))),
+                        pw.Padding(padding: const pw.EdgeInsets.all(6), child: pw.Text('-', style: const pw.TextStyle(fontSize: 8))),
                       ],
                     )
                   else

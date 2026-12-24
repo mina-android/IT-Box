@@ -10,7 +10,7 @@ IT Box is an offline-first IT department inventory, operations, and asset manage
 
 ```mermaid
 flowchart TD
-    subgraph UI_Layer ["Presentation Layer (Flutter / Material 3 / Fintech System)"]
+    subgraph UI_Layer ["Presentation Layer (Flutter 3.50 / material_ui / Monochrome Technical UI)"]
         A[main.dart: ITBoxApp] --> B[DynamicColorBuilder]
         B --> C{CompanyService.onboarded?}
         C -- false --> D[OnboardingScreen]
@@ -55,7 +55,7 @@ flowchart TD
     end
 
     subgraph Service_Layer ["Core Services (Singletons & Isolates)"]
-        S1[ThemeService: ChangeNotifier]
+        S1[ThemeService: Graphite / Ink / Warm Neutral Ramps]
         S2[CompanyService: Multi-Organization DB & Branding]
         S3[NotificationService: Overdue Borrow & Weekly Ticket Reminders]
         S3b[TicketReminderService: Multi-day & Multi-time Schedules]
@@ -67,14 +67,18 @@ flowchart TD
         S9[CustodyPdfService: pdf + signature + bulk multi-page export]
         S10[WifiPdfService: pdf + qr - Standard 3/page & Portable 7x4cm]
         S11[ExecutiveHealthPdfService: pdf infographic]
-        S12[AutoBackupService & WorkmanagerService: SAF + 02:00 AM + Keystore + Full Binaries]
-        S13[BackupCryptoService: AES-256-GCM + SHA-256 + Random.secure]
+        S12[AutoBackupService & WorkmanagerService: SAF + 02:00 AM + PID Lock + Coalescing]
+        S12b[BackupBuilder & BackupValidator: Expensy-Aligned .zip + Orphan Checks]
+        S13[BackupCryptoService: Binary ITBOX_ENC_V1 .enc + Legacy .itbox.enc Compat]
         S14[GlobalSearchService: cross-table async search on Home]
         S15[NetworkDiagnosticsService: DNS, TCP port prober, HTTP speed]
         S16[DocumentStorageService: Org-scoped custody, vault & receipt files]
         S18[CurrencyService: 62 currencies & picker]
         S19[ExchangeRateService: open.er-api & offline fallback]
         S20[AuditExportService: CSV & PDF audit trail exporter]
+        S21[QrPayloadService: custody, Wi-Fi & asset QR parser]
+        S22[AppLockService: KeyStore PIN + BiometricPrompt + FLAG_SECURE]
+        S23[DatabaseHelper Cache: WAL + warmCache + sequential CUS-0001]
     end
 
     subgraph Persistence_Layer ["Data & Storage Layer"]
@@ -104,7 +108,7 @@ flowchart TD
 
 ## 2. Database Schema & Entity Relationship Diagram (ERD)
 
-The database engine is SQLite managed via **Drift** (`AppDatabase.instance`) over Dart FFI in a dedicated background isolate, with `DatabaseHelper` acting as a singleton facade using compile-time typed query builders and reactive streams (`.watch()`). Foreign keys are enforced via `PRAGMA foreign_keys = ON`. Current schema version is **15** (21 tables).
+The database engine is SQLite managed via **Drift** (`AppDatabase.instance`) over Dart FFI in a dedicated background isolate, with `DatabaseHelper` acting as a singleton facade using compile-time typed query builders and reactive streams (`.watch()`). Foreign keys are enforced via `PRAGMA foreign_keys = ON`. Current schema version is **17** (23 tables).
 
 ```mermaid
 erDiagram
@@ -381,50 +385,45 @@ sequenceDiagram
 The application organizes all functional modules into an `IndexedStack` on the `HomeScreen` with 5 main bottom navigation items, plus sub-screens pushed via `NavigationUtils.sharedAxisRoute()`:
 
 ```
-HomeScreen (Floating Capsule Navigation Bar — 5 tabs)
+HomeScreen (2-Layer Animated Floating Bottom Shell — Split Floating Dock + Contextual +)
 │
 ├── [0] DashboardScreen
-│   ├── Overdue Device Alert Banner (Direct jump to Borrows tab)
-│   ├── Open Tickets Alert Banner (Direct jump to Tickets tab)
-│   ├── Metric Stat Cards (Open Tickets, Borrows, Monthly Expenses, Headcount, Subscriptions)
-│   ├── Expandable Fintech Action FAB (New Borrow, Ticket, Employee, Email, Expense)
-│   ├── 6-Month Expense History Bar Chart (fl_chart)
-│   ├── Open Tickets List (Recent active tickets with priority badges)
-│   └── Recent Checkout Activity List
+│   ├── Minimal Org Header + Settings Shortcut (TechnicalIconButton)
+│   ├── Hero Fleet Availability 18-Segment Capacity Bar (TechnicalCapacityBar)
+│   ├── Asymmetric 60/40 Monthly Burn & Scan QR / LAN Sweep Workbench
+│   ├── Chronological Operations Timeline (TechnicalTimelineItem)
+│   └── Bottom Thumb Search + QR Slot (TechnicalThumbSearchBar)
 │
-├── [1] InventoryScreen (Horizontal Animated Category Filter — 7 Tabs)
-│   ├── LaptopsScreen (CRUD, specs, user assignments, credentials)
-│   ├── NetworkDevicesScreen (CRUD, Routers, gateways, WiFi/admin credentials)
-│   ├── MiFisScreen (CRUD, SIM numbers, quotas, tags on bottom right of cards, exclusion flags)
-│   ├── AccessPointsScreen (CRUD, APs, switch port mapping, physical locations)
-│   ├── PrintersScreen (CRUD, models, condition, physical office locations)
-│   ├── ElectronicsScreen (CRUD, peripherals, status, exclusion flags)
-│   └── OtherDevicesScreen (2-column GridView, OtherDeviceFormScreen, misc hardware, device type, name, model, notes)
+├── [1] InventoryScreen (Bottom Thumb-Zone 7-Category Slot Bar — TechnicalBottomSlotBar)
+│   ├── LaptopsScreen (2-col TechnicalGridCard, TechnicalSearchSelectionBar, showTechnicalInspectorSheet, Custody Slip, Maintenance)
+│   ├── NetworkDevicesScreen (2-col TechnicalGridCard, TechnicalSearchSelectionBar, showTechnicalInspectorSheet, Maintenance)
+│   ├── MiFisScreen (2-col TechnicalGridCard, TechnicalSearchSelectionBar, showTechnicalInspectorSheet, TechnicalSecretRow)
+│   ├── AccessPointsScreen (2-col TechnicalGridCard, TechnicalSearchSelectionBar, showTechnicalInspectorSheet)
+│   ├── PrintersScreen (2-col TechnicalGridCard, TechnicalSearchSelectionBar, showTechnicalInspectorSheet, Maintenance)
+│   ├── ElectronicsScreen (2-col TechnicalGridCard, TechnicalSearchSelectionBar, showTechnicalInspectorSheet)
+│   └── OtherDevicesScreen (2-col TechnicalGridCard, TechnicalSearchSelectionBar, showTechnicalInspectorSheet)
 │
-├── [2] ActivityScreen (2 Top Segmented Fintech Tabs)
+├── [2] ActivityScreen (Bottom Thumb-Zone Borrows / Tickets Slot Bar — TechnicalBottomSlotBar)
 │   ├── Tab 0: BorrowedScreen
-│   │   ├── Floating Action Button (+ Add Borrow above navbar with SmoothExitFab)
-│   │   ├── Active Sub-Tab (with OVERDUE indicators and filter bottom-sheet)
-│   │   ├── History Sub-Tab (full checkout and return logs)
-│   │   └── AddBorrowScreen / EditBorrowScreen (Searchable employee sheet & 2-column device grid)
+│   │   ├── Inline TechnicalSegmentedControl (Active | History)
+│   │   ├── 2-col TechnicalGridCard + showTechnicalInspectorSheet (Mark Returned, Custody Slip, Edit, Delete)
+│   │   └── AddBorrowScreen (showTechnicalEmployeePicker & 2-col TechnicalGridCard device picker)
 │   └── Tab 1: LogsScreen
-│       ├── Floating Action Button (+ New Ticket padded above floating navbar when embedded)
-│       ├── IT Issue Tickets (Status: Open / Closed, Priority: Low / Med / High)
-│       ├── Year & Month filtering
-│       └── LogFormScreen (Searchable employee modal picker, FintechDropdown status/priority)
+│       ├── TechnicalSearchSelectionBar + Resolution Rate TechnicalCapacityBar + month-grouped 2-col TechnicalGridCard
+│       └── LogFormScreen (showTechnicalEmployeePicker, TechnicalDropdown status/priority)
 │
 ├── [3] EmailsScreen (Corporate Emails Root Tab)
-│   └── Corporate Email Accounts (CRUD, JetBrains Mono credentials, searchable employee picker, padded FAB)
+│   └── 2-col TechnicalGridCard, TechnicalSearchSelectionBar, showTechnicalInspectorSheet + TechnicalSecretRow
 │
-└── [4] MoreScreen (Hub)
+└── [4] MoreScreen (Monochrome 2-Column Hub)
     ├── Management & Directory:
-    │   ├── Employee Directory -> EmployeesScreen, EmployeeFormScreen, Employee360Screen (Onboarding & Offboarding Checklist & Audit Trail)
-    │   ├── Vendor Runbook -> VendorContactsScreen & VendorContactFormScreen (ISP, Hardware, SaaS support hotlines, SLAs, account contracts, direct dial/email)
-    │   ├── Maintenance Calendar -> MaintenanceCalendarScreen (Monthly interactive service grid, planned vs completed logs, repair history)
-    │   ├── Accounts & Passwords -> AccountsPasswordsScreen & AccountPasswordFormScreen (Platform credential vault with JetBrains Mono credentials and reveal toggles)
-    │   ├── Recurring Bills -> BillsScreen & BillFormScreen (FintechDropdown category selector)
-    │   ├── Subscriptions & SaaS -> SubscriptionsScreen & SubscriptionFormScreen (FintechDropdown billing interval)
-    │   └── Expenses Ledger -> ExpensesScreen & ExpenseFormScreen (with live SearchBar2 filter & FintechDropdown year selector)
+    │   ├── Employee Directory -> EmployeesScreen (2-col TechnicalGridCard), EmployeeFormScreen, Employee360Screen
+    │   ├── Vendor Runbook -> VendorContactsScreen (2-col TechnicalGridCard) & VendorContactFormScreen
+    │   ├── Maintenance Calendar -> MaintenanceCalendarScreen & DeviceMaintenanceScreen
+    │   ├── Accounts & Passwords -> AccountsPasswordsScreen (2-col TechnicalGridCard + TechnicalSecretRow) & AccountPasswordFormScreen
+    │   ├── Recurring Bills -> BillsScreen (2-col TechnicalGridCard) & BillFormScreen (TechnicalDropdown)
+    │   ├── Subscriptions & SaaS -> SubscriptionsScreen (2-col TechnicalGridCard) & SubscriptionFormScreen (TechnicalDropdown)
+    │   └── Expenses Ledger -> ExpensesScreen (month-grouped 2-col TechnicalGridCard + monochrome BarChart) & ExpenseFormScreen
     ├── Network & Sysadmin Suite:
     │   ├── Network Scanner -> NetworkScannerScreen (Advanced IP Scanner architecture: Dual-pass sweep, Win32 SendARP FFI, Linux/Android ARP & TCP RST discovery, NetBIOS, mDNS, SSDP, 100+ OUI vendors, 1-tap itBox Inventory import; ValueNotifier progress bar decoupling & 140ms flush batching)
     │   ├── Network Diagnostics -> NetworkDiagnosticsScreen (DNS record resolver, TCP port prober with banner grabbing, and HTTP link speed estimator)
@@ -435,7 +434,7 @@ HomeScreen (Floating Capsule Navigation Bar — 5 tabs)
     │   ├── Switch & Patch Matrix -> SwitchPatchMatrixScreen & SwitchPatchChassisFormScreen (Custom chassis 8-48 ports with edge-to-edge bay expansion, port mapping to DB)
     │   ├── CIDR Calculator -> CidrCalculatorScreen: Subnet Calculator
     │   ├── Static IP Registry -> StaticIpListScreen & StaticIpFormScreen (SearchBar2, subnet filter)
-    │   └── Scan Barcode / QR -> BarcodeScannerScreen
+    │   └── Scan Barcode / QR -> BarcodeScannerScreen (Asset Edit/Register, Wi-Fi Importer w/ 30s auto-obscure & duplicate check, Custody PDF Verification)
     ├── Tools & Data:
     │   ├── Export Device Labels & QR Code Stickers -> LabelExportScreen (4-Col Labels with single-line Switches/Patch Panels, Printable A4 QR Stickers, and Wi-Fi Cards tab supporting Standard 3/page & Portable 7x4cm 20/page formats)
     │   ├── Data Hub -> DataHubScreen (Excel templates, JSON backups, Excel exports, bulk laptop custody with SharePlus, infographic, AES-256-GCM encrypted snapshots)

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import '../../database/database_helper.dart';
 import '../../models/expense.dart';
@@ -52,7 +52,7 @@ class _DeviceMaintenanceFormScreenState
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
-    final picked = await showDatePicker(
+    final picked = await showTechnicalDatePickerSheet(
       context: context,
       initialDate: _selectedDate,
       firstDate: DateTime(2015),
@@ -132,7 +132,7 @@ class _DeviceMaintenanceFormScreenState
     final currencyCode = CurrencyService().currency;
 
     return Scaffold(
-      appBar: FintechAppBar(
+      appBar: TechnicalAppBar(
         title: 'Log Maintenance / Repair',
         subtitle: '${widget.deviceName} (#${widget.deviceNumber})',
       ),
@@ -143,12 +143,12 @@ class _DeviceMaintenanceFormScreenState
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
             children: [
-              const SectionLabel('SERVICE DETAILS'),
-              FintechGroupedCard(
+              const SectionLabel('Service details'),
+              TechnicalSectionCard(
                 title: 'Maintenance Classification',
                 icon: Icons.build_circle_outlined,
                 children: [
-                  FintechDropdown<String>(
+                  TechnicalDropdown<String>(
                     labelText: 'Service Type *',
                     prefixIcon: const Icon(Icons.category_outlined),
                     value: _serviceType,
@@ -169,12 +169,12 @@ class _DeviceMaintenanceFormScreenState
                     contentPadding: EdgeInsets.zero,
                     secondary: IconBox(
                       icon: _isPlanned ? Icons.event_available_rounded : Icons.check_circle_outline_rounded,
-                      color: _isPlanned ? Colors.amber.shade700 : AppColors.available,
+                      color: _isPlanned ? TechnicalPalette.of(context).caution : TechnicalPalette.of(context).positive,
                       size: 36,
                     ),
                     title: const Text(
                       'Scheduled / Planned Maintenance',
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                      style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
                     ),
                     subtitle: Text(
                       _isPlanned
@@ -226,8 +226,8 @@ class _DeviceMaintenanceFormScreenState
                 ],
               ),
               const SizedBox(height: 18),
-              const SectionLabel('WORK & COST'),
-              FintechGroupedCard(
+              const SectionLabel('Work & cost'),
+              TechnicalSectionCard(
                 title: 'Intervention & Billing',
                 icon: Icons.receipt_long_outlined,
                 children: [
@@ -267,7 +267,7 @@ class _DeviceMaintenanceFormScreenState
                           currencyCode,
                           style: TextStyle(
                             fontSize: 13.5,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             color: cs.primary,
                           ),
                         ),
@@ -289,7 +289,7 @@ class _DeviceMaintenanceFormScreenState
                       ),
                       title: const Text(
                         'Add cost to Department Expenses',
-                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                        style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13.5),
                       ),
                       subtitle: Text(
                         'Automatically logs an expense entry when cost > 0',
@@ -308,21 +308,18 @@ class _DeviceMaintenanceFormScreenState
               ElevatedButton.icon(
                 onPressed: _saving ? null : _save,
                 icon: _saving
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(strokeWidth: 2, color: TechnicalPalette.of(context).primaryOnFill),
                       )
                     : const Icon(Icons.check_circle_outline_rounded),
                 label: Text(
                   _saving ? 'Saving...' : 'Save Maintenance Record',
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                  style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
                   minimumSize: const Size.fromHeight(52),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                 ),
               ),
             ],

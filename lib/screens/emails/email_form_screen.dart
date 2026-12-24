@@ -1,12 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../database/database_helper.dart';
 import '../../models/email_account.dart';
 import '../../models/employee.dart';
 import '../../widgets/common_widgets.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/haptics.dart';
-
-const _emailColor = Color(0xFF0EA5E9);
 
 class EmailFormScreen extends StatefulWidget {
   final EmailAccount? account;
@@ -52,13 +50,12 @@ class _EmailFormScreenState extends State<EmailFormScreen> {
   }
 
   Future<void> _openEmployeePicker() async {
-    final picked = await showFintechEmployeePicker(
+    final picked = await showTechnicalEmployeePicker(
       context: context,
       employees: _employees,
       selectedEmployeeId: _selEmp?.id,
       title: 'Select Assigned Employee',
       allowNone: true,
-      accentColor: _emailColor,
     );
     if (picked == null || !mounted) {
       return;
@@ -130,7 +127,7 @@ class _EmailFormScreenState extends State<EmailFormScreen> {
     final isEdit = widget.account != null;
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: FintechAppBar(
+      appBar: TechnicalAppBar(
         title: isEdit ? 'Edit Email Account' : 'New Email Account',
       ),
       body: ShakeWidget(
@@ -141,7 +138,7 @@ class _EmailFormScreenState extends State<EmailFormScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
             children: [
-              FintechGroupedCard(
+              TechnicalSectionCard(
                 title: 'Account Credentials',
                 icon: Icons.vpn_key_outlined,
                 children: [
@@ -189,7 +186,7 @@ class _EmailFormScreenState extends State<EmailFormScreen> {
                 ],
               ),
               const SizedBox(height: 14),
-              FintechGroupedCard(
+              TechnicalSectionCard(
                 title: 'User Assignment',
                 icon: Icons.person_outline_rounded,
                 children: [
@@ -209,7 +206,7 @@ class _EmailFormScreenState extends State<EmailFormScreen> {
                                 : _selEmp!.name)
                             : 'None (Unassigned) — Tap to search',
                         style: TextStyle(
-                          fontWeight: _selEmp != null ? FontWeight.w700 : FontWeight.normal,
+                          fontWeight: _selEmp != null ? FontWeight.w500 : FontWeight.normal,
                           color: _selEmp != null
                               ? theme.colorScheme.onSurface
                               : theme.colorScheme.onSurface.withValues(alpha: 0.5),
@@ -223,18 +220,14 @@ class _EmailFormScreenState extends State<EmailFormScreen> {
               ElevatedButton.icon(
                 onPressed: _saving ? null : _save,
                 icon: _saving
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                     : const Icon(Icons.check_circle_outline, size: 20),
                 label: Text(
                   isEdit ? 'Save Changes' : 'Create Email Account',
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                  style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _emailColor,
-                  foregroundColor: Colors.white,
                   minimumSize: const Size.fromHeight(52),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  elevation: 0,
                 ),
               ),
             ],

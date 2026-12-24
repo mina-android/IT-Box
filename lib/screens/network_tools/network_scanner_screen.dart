@@ -1,7 +1,7 @@
 // lib/screens/network_tools/network_scanner_screen.dart
 import 'dart:async';
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -92,44 +92,23 @@ class _NetworkScannerScreenState extends State<NetworkScannerScreen> {
     var tempOptions = _options;
     final rangeCtrl = TextEditingController(text: _targetRange);
 
-    showModalBottomSheet(
+    showTechnicalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => StatefulBuilder(
+      title: 'Scanner Configuration',
+      child: StatefulBuilder(
         builder: (ctx, setSheetState) {
-          final theme = Theme.of(ctx);
-          final cs = theme.colorScheme;
+          final cs = Theme.of(ctx).colorScheme;
 
           final fallbackSubnet = _wifiIp != null && _wifiIp!.contains('.')
               ? _wifiIp!.substring(0, _wifiIp!.lastIndexOf('.'))
               : '192.168.1';
 
-          return Container(
-            decoration: BoxDecoration(
-              color: theme.scaffoldBackgroundColor,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-            ),
-            padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Scanner Configuration',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close_rounded),
-                        onPressed: () => Navigator.pop(ctx),
-                      ),
-                    ],
-                  ),
-                  const Divider(height: 20),
+          return Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom + 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                   const Text(
                     'Target Subnet Scope:',
                     style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
@@ -148,7 +127,7 @@ class _NetworkScannerScreenState extends State<NetworkScannerScreen> {
                     spacing: 8,
                     runSpacing: 6,
                     children: [
-                      FintechFilterPill(
+                      TechnicalFilterPill(
                         icon: Icons.tune_rounded,
                         label: '$fallbackSubnet.0/24 (Full Subnet)',
                         onTap: () {
@@ -157,7 +136,7 @@ class _NetworkScannerScreenState extends State<NetworkScannerScreen> {
                           });
                         },
                       ),
-                      FintechFilterPill(
+                      TechnicalFilterPill(
                         icon: Icons.router_rounded,
                         label: '$fallbackSubnet.1-30 (Gateway & Infra)',
                         onTap: () {
@@ -278,8 +257,7 @@ class _NetworkScannerScreenState extends State<NetworkScannerScreen> {
                   ),
                 ],
               ),
-            ),
-          );
+            );
         },
       ),
     );
@@ -459,11 +437,11 @@ class _NetworkScannerScreenState extends State<NetworkScannerScreen> {
   }
 
   void _showHostDetailSheet(DiscoveredHost host) {
-    showModalBottomSheet(
+    showTechnicalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => _HostDetailSheet(host: host),
+      title: host.displayName,
+      subtitle: 'Role / OS: ${host.osGuess}',
+      child: _HostDetailSheet(host: host),
     );
   }
 
@@ -471,10 +449,11 @@ class _NetworkScannerScreenState extends State<NetworkScannerScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final p = TechnicalPalette.of(context);
     final displayList = _filteredHosts;
 
     return Scaffold(
-      appBar: FintechAppBar(
+      appBar: TechnicalAppBar(
         title: 'Network Scanner',
         subtitle: '$_targetRange • Precise multi-tier sweep',
       ),
@@ -485,7 +464,7 @@ class _NetworkScannerScreenState extends State<NetworkScannerScreen> {
                 // Top Scope Summary Card
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  child: FintechHeroCard(
+                  child: TechnicalSectionCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -494,20 +473,27 @@ class _NetworkScannerScreenState extends State<NetworkScannerScreen> {
                           children: [
                             Text(
                               'Scope: $_targetRange',
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white70),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: p.textSecondary,
+                              ),
                             ),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                               decoration: BoxDecoration(
-                                color: _isScanning ? Colors.amber.withValues(alpha: 0.25) : Colors.green.withValues(alpha: 0.25),
-                                borderRadius: BorderRadius.circular(10),
+                                color: (_isScanning ? p.caution : p.positive).withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: (_isScanning ? p.caution : p.positive).withValues(alpha: 0.35),
+                                ),
                               ),
                               child: Text(
                                 _isScanning ? 'SCANNING' : 'IDLE',
                                 style: TextStyle(
                                   fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                  color: _isScanning ? Colors.amberAccent : Colors.lightGreenAccent,
+                                  fontWeight: FontWeight.w500,
+                                  color: _isScanning ? p.caution : p.positive,
                                 ),
                               ),
                             ),
@@ -516,12 +502,16 @@ class _NetworkScannerScreenState extends State<NetworkScannerScreen> {
                         const SizedBox(height: 6),
                         Text(
                           '${_hosts.length} Active Devices Discovered',
-                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Colors.white),
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w500,
+                            color: p.textPrimary,
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           'Local IP: ${_wifiIp ?? "Not detected"} • Gateway: ${_gatewayIp ?? "Unknown"}',
-                          style: const TextStyle(fontSize: 12, color: Colors.white60),
+                          style: credentialFont(fontSize: 11.5, color: p.textMuted),
                         ),
                       ],
                     ),
@@ -572,28 +562,28 @@ class _NetworkScannerScreenState extends State<NetworkScannerScreen> {
                   child: Row(
                     children: [
                       Expanded(
-                        child: SearchBar2(
+                        child: TechnicalSearchBar(
                           controller: _searchCtrl,
                           hint: 'Search IP, MAC, hostname...',
                           noPadding: true,
                         ),
                       ),
                       const SizedBox(width: 8),
-                      FintechActionButton(
+                      TechnicalActionButton(
                         icon: Icons.tune_rounded,
                         tooltip: 'Configure Scanner',
                         onTap: _showScanOptionsSheet,
                       ),
                       if (_hosts.isNotEmpty) ...[
                         const SizedBox(width: 8),
-                        FintechActionButton(
+                        TechnicalActionButton(
                           icon: Icons.download_rounded,
                           tooltip: 'Export CSV',
                           onTap: _exportResultsCsv,
                         ),
                       ],
                       const SizedBox(width: 8),
-                      FintechActionButton(
+                      TechnicalActionButton(
                         icon: Icons.refresh_rounded,
                         tooltip: 'Refresh Network Info',
                         onTap: _initNetworkInfo,
@@ -759,12 +749,13 @@ class _NetworkScannerScreenState extends State<NetworkScannerScreen> {
                                                   Container(
                                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                                     decoration: BoxDecoration(
-                                                      color: Colors.indigo.withValues(alpha: 0.12),
+                                                      color: p.raised,
                                                       borderRadius: BorderRadius.circular(4),
+                                                      border: Border.all(color: p.hairline),
                                                     ),
                                                     child: Text(
                                                       'Group: ${h.netbiosGroup}',
-                                                      style: const TextStyle(fontSize: 10, color: Colors.indigo, fontWeight: FontWeight.bold),
+                                                      style: TextStyle(fontSize: 10, color: p.textSecondary, fontWeight: FontWeight.w600),
                                                     ),
                                                   ),
                                                 ...h.openPorts.map(
@@ -799,13 +790,7 @@ class _NetworkScannerScreenState extends State<NetworkScannerScreen> {
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: theme.scaffoldBackgroundColor,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.05),
-                        blurRadius: 10,
-                        offset: const Offset(0, -4),
-                      ),
-                    ],
+                    
                   ),
                   child: SafeArea(
                     top: false,
@@ -814,15 +799,15 @@ class _NetworkScannerScreenState extends State<NetworkScannerScreen> {
                       height: 52,
                       child: ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: _isScanning ? Colors.redAccent : cs.primary,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          backgroundColor: _isScanning ? p.negative : p.primaryFill,
+                          foregroundColor: _isScanning ? Colors.white : p.primaryOnFill,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         ),
                         onPressed: _startScan,
                         icon: Icon(_isScanning ? Icons.stop_rounded : Icons.radar_rounded),
                         label: Text(
                           _isScanning ? 'Stop Scan' : 'Scan Network Scope',
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                         ),
                       ),
                     ),
@@ -837,7 +822,7 @@ class _NetworkScannerScreenState extends State<NetworkScannerScreen> {
     final isSelected = _typeFilter == label;
     return Padding(
       padding: const EdgeInsets.only(right: 8),
-      child: FintechFilterPill(
+      child: TechnicalFilterPill(
         label: '$label ($count)',
         selected: isSelected,
         onTap: () {
@@ -1070,42 +1055,12 @@ class _HostDetailSheetState extends State<_HostDetailSheet> {
     final cs = theme.colorScheme;
     final h = widget.host;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.scaffoldBackgroundColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      padding: const EdgeInsets.all(20),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        h.displayName,
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Role / OS: ${h.osGuess}',
-                        style: TextStyle(fontSize: 13, color: cs.onSurface.withValues(alpha: 0.6)),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close_rounded),
-                  onPressed: () => Navigator.pop(context),
-                ),
-              ],
-            ),
-            const Divider(height: 20),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
 
             // Network Credentials Card
             Container(
@@ -1179,10 +1134,10 @@ class _HostDetailSheetState extends State<_HostDetailSheet> {
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: _ports.map((p) {
-                  return Chip(
-                    avatar: const Icon(Icons.check_circle_rounded, size: 16, color: Colors.green),
-                    label: Text('$p: ${_getPortName(p)}'),
+                children: _ports.map((port) {
+                  return TechnicalFilterPill(
+                    icon: Icons.check_circle_rounded,
+                    label: '$port: ${_getPortName(port)}',
                   );
                 }).toList(),
               ),
@@ -1249,7 +1204,6 @@ class _HostDetailSheetState extends State<_HostDetailSheet> {
             ),
           ],
         ),
-      ),
     );
   }
 

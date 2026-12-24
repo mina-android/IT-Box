@@ -1,5 +1,5 @@
 // lib/screens/network_tools/diagnostics/network_diagnostics_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../services/network_diagnostics_service.dart';
 import '../../../widgets/common_widgets.dart';
 import '../../../theme/app_theme.dart';
@@ -98,37 +98,12 @@ class _NetworkDiagnosticsScreenState extends State<NetworkDiagnosticsScreen> {
     final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
-      appBar: const FintechAppBar(
+      appBar: const TechnicalAppBar(
         title: 'Network Diagnostics Suite',
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
-          SegmentedButton<DiagnosticTab>(
-            segments: const [
-              ButtonSegment(
-                value: DiagnosticTab.dns,
-                label: Text('DNS Lookup'),
-                icon: Icon(Icons.dns_rounded),
-              ),
-              ButtonSegment(
-                value: DiagnosticTab.portCheck,
-                label: Text('Port Probe'),
-                icon: Icon(Icons.lan_rounded),
-              ),
-              ButtonSegment(
-                value: DiagnosticTab.speed,
-                label: Text('Throughput'),
-                icon: Icon(Icons.speed_rounded),
-              ),
-            ],
-            selected: {_activeTab},
-            onSelectionChanged: (val) {
-              AppHaptics.tap(context, HapticStrength.selection);
-              setState(() => _activeTab = val.first);
-            },
-          ),
-          const SizedBox(height: 20),
           if (_activeTab == DiagnosticTab.dns) ...[
             const _InstructionCard(
               icon: Icons.dns_rounded,
@@ -140,7 +115,7 @@ class _NetworkDiagnosticsScreenState extends State<NetworkDiagnosticsScreen> {
               ],
             ),
             const SizedBox(height: 12),
-            FintechGroupedCard(
+            TechnicalSectionCard(
               title: 'Hostname / FQDN',
               icon: Icons.dns_outlined,
               children: [
@@ -158,7 +133,14 @@ class _NetworkDiagnosticsScreenState extends State<NetworkDiagnosticsScreen> {
                     FilledButton.icon(
                       onPressed: _dnsLoading ? null : _runDns,
                       icon: _dnsLoading
-                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          ? SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: TechnicalPalette.of(context).primaryOnFill,
+                              ),
+                            )
                           : const Icon(Icons.search_rounded),
                       label: const Text('Resolve'),
                     ),
@@ -182,7 +164,7 @@ class _NetworkDiagnosticsScreenState extends State<NetworkDiagnosticsScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text('Query Results for "${_dnsResult!.hostname}"', style: const TextStyle(fontWeight: FontWeight.bold)),
-                        Text('${_dnsResult!.elapsedMs} ms', style: TextStyle(color: cs.primary, fontWeight: FontWeight.w700)),
+                        Text('${_dnsResult!.elapsedMs} ms', style: TextStyle(color: cs.primary, fontWeight: FontWeight.w500)),
                       ],
                     ),
                     const Divider(height: 24),
@@ -195,9 +177,9 @@ class _NetworkDiagnosticsScreenState extends State<NetworkDiagnosticsScreen> {
                             padding: const EdgeInsets.symmetric(vertical: 4),
                             child: Row(
                               children: [
-                                const Icon(Icons.check_circle_outline_rounded, size: 16, color: Colors.green),
+                                Icon(Icons.check_circle_outline_rounded, size: 16, color: TechnicalPalette.of(context).positive),
                                 const SizedBox(width: 8),
-                                Text(a, style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700)),
+                                Text(a, style: credentialFont(fontWeight: FontWeight.w500)),
                               ],
                             ),
                           )),
@@ -216,7 +198,7 @@ class _NetworkDiagnosticsScreenState extends State<NetworkDiagnosticsScreen> {
               ],
             ),
             const SizedBox(height: 12),
-            FintechGroupedCard(
+            TechnicalSectionCard(
               title: 'Target Host & Port',
               icon: Icons.lan_outlined,
               children: [
@@ -255,7 +237,7 @@ class _NetworkDiagnosticsScreenState extends State<NetworkDiagnosticsScreen> {
                       ('8080', '8080 Alt'),
                       ('9100', '9100 Print'),
                     ])
-                      FintechFilterPill(
+                      TechnicalFilterPill(
                         label: p.$2,
                         selected: _portCtrl.text.trim() == p.$1,
                         onTap: () => setState(() => _portCtrl.text = p.$1),
@@ -268,7 +250,14 @@ class _NetworkDiagnosticsScreenState extends State<NetworkDiagnosticsScreen> {
                   child: FilledButton.icon(
                     onPressed: _portLoading ? null : _runPortCheck,
                     icon: _portLoading
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        ? SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: TechnicalPalette.of(context).primaryOnFill,
+                            ),
+                          )
                         : const Icon(Icons.bolt_rounded),
                     label: const Text('Probe Port'),
                   ),
@@ -294,7 +283,10 @@ class _NetworkDiagnosticsScreenState extends State<NetworkDiagnosticsScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
-                            color: (_portResult!.isOpen ? Colors.green : Colors.red).withValues(alpha: 0.15),
+                            color: (_portResult!.isOpen
+                                    ? TechnicalPalette.of(context).positive
+                                    : TechnicalPalette.of(context).negative)
+                                .withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
@@ -302,7 +294,9 @@ class _NetworkDiagnosticsScreenState extends State<NetworkDiagnosticsScreen> {
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
-                              color: _portResult!.isOpen ? Colors.green : Colors.red,
+                              color: _portResult!.isOpen
+                                  ? TechnicalPalette.of(context).positive
+                                  : TechnicalPalette.of(context).negative,
                             ),
                           ),
                         ),
@@ -312,7 +306,7 @@ class _NetworkDiagnosticsScreenState extends State<NetworkDiagnosticsScreen> {
                     Text('Response Latency: ${_portResult!.latencyMs} ms', style: const TextStyle(fontSize: 12)),
                     if (_portResult!.banner != null) ...[
                       const SizedBox(height: 8),
-                      Text('Service Banner: ${_portResult!.banner}', style: const TextStyle(fontSize: 12, fontFamily: 'monospace')),
+                      Text('Service Banner: ${_portResult!.banner}', style: credentialFont(fontSize: 12)),
                     ],
                   ],
                 ),
@@ -329,7 +323,7 @@ class _NetworkDiagnosticsScreenState extends State<NetworkDiagnosticsScreen> {
               ],
             ),
             const SizedBox(height: 12),
-            FintechGroupedCard(
+            TechnicalSectionCard(
               title: 'HTTP Throughput Endpoint',
               icon: Icons.speed_outlined,
               children: [
@@ -345,7 +339,14 @@ class _NetworkDiagnosticsScreenState extends State<NetworkDiagnosticsScreen> {
                   child: FilledButton.icon(
                     onPressed: _speedLoading ? null : _runSpeed,
                     icon: _speedLoading
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        ? SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: TechnicalPalette.of(context).primaryOnFill,
+                            ),
+                          )
                         : const Icon(Icons.speed_rounded),
                     label: const Text('Test Link Speed'),
                   ),
@@ -354,8 +355,7 @@ class _NetworkDiagnosticsScreenState extends State<NetworkDiagnosticsScreen> {
             ),
             if (_speedResult != null) ...[
               const SizedBox(height: 16),
-              FintechHeroCard(
-                accentColor: cs.primary,
+              TechnicalSectionCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -363,13 +363,13 @@ class _NetworkDiagnosticsScreenState extends State<NetworkDiagnosticsScreen> {
                     const SizedBox(height: 6),
                     Text(
                       '${_speedResult!.downloadMbps.toStringAsFixed(2)} Mbps',
-                      style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: cs.onSurface),
+                      style: TextStyle(fontSize: 26, fontWeight: FontWeight.w600, color: cs.onSurface),
                     ),
                     const SizedBox(height: 4),
                     Text('Transfer Latency: ${_speedResult!.latencyMs} ms', style: TextStyle(fontSize: 12, color: cs.onSurface.withValues(alpha: 0.7))),
                     if (_speedResult!.error != null) ...[
                       const SizedBox(height: 6),
-                      Text('Note: ${_speedResult!.error}', style: const TextStyle(fontSize: 11, color: Colors.orangeAccent)),
+                      Text('Note: ${_speedResult!.error}', style: TextStyle(fontSize: 11, color: TechnicalPalette.of(context).caution)),
                     ],
                   ],
                 ),
@@ -377,6 +377,17 @@ class _NetworkDiagnosticsScreenState extends State<NetworkDiagnosticsScreen> {
             ],
           ],
         ],
+      ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+          child: TechnicalBottomSlotBar(
+            labels: const ['DNS Lookup', 'Port Probe', 'Throughput'],
+            selectedIndex: _activeTab.index,
+            onChanged: (i) => setState(() => _activeTab = DiagnosticTab.values[i]),
+          ),
+        ),
       ),
     );
   }
@@ -414,7 +425,7 @@ class _InstructionCard extends StatelessWidget {
                 title,
                 style: TextStyle(
                   fontSize: 13,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   color: cs.primary,
                 ),
               ),

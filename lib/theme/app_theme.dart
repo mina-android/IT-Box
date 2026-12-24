@@ -1,133 +1,456 @@
 // lib/theme/app_theme.dart
-import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../widgets/rounded_square_border.dart';
 
-class AppColors {
-  // Light
-  static const Color lightBg = Color(0xFFF8FAFC);
-  static const Color lightCard = Color(0xFFFFFFFF);
-  static const Color lightSurface = Color(0xFFF1F5F9);
-  static const Color lightPrimary = Color(0xFF2563EB);
+/// Shared motion tokens — single disciplined curve across the entire app.
+const Curve kTechnicalCurve = Cubic(0.22, 1.0, 0.36, 1.0);
+const Duration kTechnicalFast = Duration(milliseconds: 160);
+const Duration kTechnicalMedium = Duration(milliseconds: 220);
+const Duration kTechnicalSlow = Duration(milliseconds: 320);
 
-  // Dark
-  static const Color darkBg = Color(0xFF141218);
-  static const Color darkCard = Color(0xFF2B2930);
-  static const Color darkSurface = Color(0xFF211F26);
-  static const Color darkPrimary = Color(0xFFD0BCFF);
+/// Curated monochrome neutral ramp definitions.
+enum NeutralRampKey { graphite, ink, warm }
 
-  // Shared Fintech Accents
-  static const Color primary = Color(0xFF2563EB);
-  static const Color lightBorder = Color(0xFFE2E8F0);
-  static const Color darkBorder = Color(0xFF36343B);
-  static const Color good = Color(0xFF10B981);       // Emerald
-  static const Color fair = Color(0xFFF59E0B);       // Amber
-  static const Color poor = Color(0xFFEF4444);       // Coral
-  static const Color borrowed = Color(0xFFF59E0B);   // Amber
-  static const Color available = Color(0xFF10B981);  // Emerald
-  static const Color laptopColor = Color(0xFF2E7D32); // Forest Green
-  static const Color networkColor = Color(0xFF8B5CF6); // Electric Violet
-  static const Color printerColor = Color(0xFF06B6D4); // Cyan
-  static const Color electronicColor = Color(0xFF6366F1); // Indigo
-  static const Color employeeColor = Color(0xFF0EA5E9); // Sky
-  static const Color expenseColor = Color(0xFFEC4899); // Rose
-  static const Color billColor = Color(0xFF8B5CF6); // Purple
-  static const Color subscriptionColor = Color(0xFFF43F5E); // Red-Rose
-  static const Color vendorColor = Color(0xFF0284C7); // Cyan-Blue
+const Map<String, String> kNeutralRampLabels = {
+  'graphite': 'Graphite',
+  'ink': 'Ink',
+  'warm': 'Warm Anodized',
+};
 
-  /// Returns context-aware card background surface color respecting AMOLED dark mode.
-  static Color cardSurface(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = Theme.of(context).scaffoldBackgroundColor;
-    final isAmoled = isDark && bg == Colors.black;
-    if (isAmoled) {
-      return const Color(0xFF121212);
+const Map<String, String> kNeutralRampDescriptions = {
+  'graphite': 'Pure neutral grey engineered for long operational shifts',
+  'ink': 'Deep midnight-slate neutrals tuned for technical datasheets',
+  'warm': 'Low-fatigue warm charcoal and bone-white hardware tones',
+};
+
+const Set<String> kValidNeutralRamps = {'graphite', 'ink', 'warm'};
+
+/// Complete zero-slop monochrome design token palette attached via ThemeExtension.
+class TechnicalPalette extends ThemeExtension<TechnicalPalette> {
+  final Color deepest;
+  final Color background;
+  final Color card;
+  final Color raised;
+  final Color hairline;
+  final Color hairlineStrong;
+  final Color textPrimary;
+  final Color textSecondary;
+  final Color textMuted;
+  final Color primaryFill;
+  final Color primaryOnFill;
+  final Color barMuted;
+  final Color barActive;
+  final Color positive;
+  final Color negative;
+  final Color caution;
+  final bool isLight;
+  final bool isAmoled;
+
+  const TechnicalPalette({
+    required this.deepest,
+    required this.background,
+    required this.card,
+    required this.raised,
+    required this.hairline,
+    required this.hairlineStrong,
+    required this.textPrimary,
+    required this.textSecondary,
+    required this.textMuted,
+    required this.primaryFill,
+    required this.primaryOnFill,
+    required this.barMuted,
+    required this.barActive,
+    required this.positive,
+    required this.negative,
+    required this.caution,
+    required this.isLight,
+    this.isAmoled = false,
+  });
+
+  static TechnicalPalette of(BuildContext context) {
+    final ext = Theme.of(context).extension<TechnicalPalette>();
+    if (ext != null) {
+      return ext;
     }
-    return isDark ? darkCard : lightCard;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return isDark ? graphiteDark : graphiteLight;
+  }
+
+  // ── Graphite Ramp ──────────────────────────────────────────────────────────
+  static const TechnicalPalette graphiteDark = TechnicalPalette(
+    deepest: Color(0xFF0F0F10),
+    background: Color(0xFF141415),
+    card: Color(0xFF19191B),
+    raised: Color(0xFF232325),
+    hairline: Color(0x1FEDEDED),
+    hairlineStrong: Color(0x33EDEDED),
+    textPrimary: Color(0xFFF2F2F4),
+    textSecondary: Color(0xFFB8B8BF),
+    textMuted: Color(0xFF9A9AA2),
+    primaryFill: Color(0xFFF2F2F4),
+    primaryOnFill: Color(0xFF141415),
+    barMuted: Color(0xFF2B2B2E),
+    barActive: Color(0xFFF2F2F4),
+    positive: Color(0xFF4CC38A),
+    negative: Color(0xFFE5484D),
+    caution: Color(0xFFD99B26),
+    isLight: false,
+  );
+
+  static const TechnicalPalette graphiteAmoled = TechnicalPalette(
+    deepest: Color(0xFF000000),
+    background: Color(0xFF000000),
+    card: Color(0xFF101012),
+    raised: Color(0xFF1A1A1E),
+    hairline: Color(0x21F2F2F5),
+    hairlineStrong: Color(0x38F2F2F5),
+    textPrimary: Color(0xFFF5F5F7),
+    textSecondary: Color(0xFFB8B8BF),
+    textMuted: Color(0xFF9A9AA2),
+    primaryFill: Color(0xFFF5F5F7),
+    primaryOnFill: Color(0xFF000000),
+    barMuted: Color(0xFF222226),
+    barActive: Color(0xFFF5F5F7),
+    positive: Color(0xFF4CC38A),
+    negative: Color(0xFFE5484D),
+    caution: Color(0xFFD99B26),
+    isLight: false,
+    isAmoled: true,
+  );
+
+  static const TechnicalPalette graphiteLight = TechnicalPalette(
+    deepest: Color(0xFFF4F4F5),
+    background: Color(0xFFFAFAFA),
+    card: Color(0xFFFFFFFF),
+    raised: Color(0xFFF4F4F5),
+    hairline: Color(0x1D171717),
+    hairlineStrong: Color(0x33171717),
+    textPrimary: Color(0xFF121212),
+    textSecondary: Color(0xFF404040),
+    textMuted: Color(0xFF595959),
+    primaryFill: Color(0xFF121212),
+    primaryOnFill: Color(0xFFFFFFFF),
+    barMuted: Color(0xFFE4E4E7),
+    barActive: Color(0xFF121212),
+    positive: Color(0xFF15803D),
+    negative: Color(0xFFDC2626),
+    caution: Color(0xFFB45309),
+    isLight: true,
+  );
+
+  // ── Ink Ramp ───────────────────────────────────────────────────────────────
+  static const TechnicalPalette inkDark = TechnicalPalette(
+    deepest: Color(0xFF07080D),
+    background: Color(0xFF0B0D14),
+    card: Color(0xFF11141C),
+    raised: Color(0xFF1A1E28),
+    hairline: Color(0x1FEEF0F5),
+    hairlineStrong: Color(0x33EEF0F5),
+    textPrimary: Color(0xFFF2F4F8),
+    textSecondary: Color(0xFFBCC2D0),
+    textMuted: Color(0xFF959DB0),
+    primaryFill: Color(0xFFF2F4F8),
+    primaryOnFill: Color(0xFF0B0D14),
+    barMuted: Color(0xFF1F2433),
+    barActive: Color(0xFFF2F4F8),
+    positive: Color(0xFF4CC38A),
+    negative: Color(0xFFE5484D),
+    caution: Color(0xFFD99B26),
+    isLight: false,
+  );
+
+  static const TechnicalPalette inkAmoled = TechnicalPalette(
+    deepest: Color(0xFF000000),
+    background: Color(0xFF000000),
+    card: Color(0xFF0D1017),
+    raised: Color(0xFF161B26),
+    hairline: Color(0x21EEF0F5),
+    hairlineStrong: Color(0x38EEF0F5),
+    textPrimary: Color(0xFFF2F4F8),
+    textSecondary: Color(0xFFBCC2D0),
+    textMuted: Color(0xFF959DB0),
+    primaryFill: Color(0xFFF2F4F8),
+    primaryOnFill: Color(0xFF000000),
+    barMuted: Color(0xFF1C2130),
+    barActive: Color(0xFFF2F4F8),
+    positive: Color(0xFF4CC38A),
+    negative: Color(0xFFE5484D),
+    caution: Color(0xFFD99B26),
+    isLight: false,
+    isAmoled: true,
+  );
+
+  static const TechnicalPalette inkLight = TechnicalPalette(
+    deepest: Color(0xFFECEFF4),
+    background: Color(0xFFF5F7FA),
+    card: Color(0xFFFFFFFF),
+    raised: Color(0xFFECEFF4),
+    hairline: Color(0x1D111827),
+    hairlineStrong: Color(0x33111827),
+    textPrimary: Color(0xFF0F172A),
+    textSecondary: Color(0xFF374151),
+    textMuted: Color(0xFF525B6E),
+    primaryFill: Color(0xFF0F172A),
+    primaryOnFill: Color(0xFFFFFFFF),
+    barMuted: Color(0xFFDCE2EC),
+    barActive: Color(0xFF0F172A),
+    positive: Color(0xFF15803D),
+    negative: Color(0xFFDC2626),
+    caution: Color(0xFFB45309),
+    isLight: true,
+  );
+
+  // ── Warm Anodized Ramp ─────────────────────────────────────────────────────
+  static const TechnicalPalette warmDark = TechnicalPalette(
+    deepest: Color(0xFF12110F),
+    background: Color(0xFF161513),
+    card: Color(0xFF1C1A18),
+    raised: Color(0xFF262421),
+    hairline: Color(0x1FEFE9DE),
+    hairlineStrong: Color(0x33EFE9DE),
+    textPrimary: Color(0xFFF4EFE6),
+    textSecondary: Color(0xFFC1BAB0),
+    textMuted: Color(0xFFA29B90),
+    primaryFill: Color(0xFFF4EFE6),
+    primaryOnFill: Color(0xFF161513),
+    barMuted: Color(0xFF2E2B27),
+    barActive: Color(0xFFF4EFE6),
+    positive: Color(0xFF4CC38A),
+    negative: Color(0xFFE5484D),
+    caution: Color(0xFFD99B26),
+    isLight: false,
+  );
+
+  static const TechnicalPalette warmAmoled = TechnicalPalette(
+    deepest: Color(0xFF000000),
+    background: Color(0xFF000000),
+    card: Color(0xFF12110F),
+    raised: Color(0xFF1D1B18),
+    hairline: Color(0x21EFE9DE),
+    hairlineStrong: Color(0x38EFE9DE),
+    textPrimary: Color(0xFFF4EFE6),
+    textSecondary: Color(0xFFC1BAB0),
+    textMuted: Color(0xFFA29B90),
+    primaryFill: Color(0xFFF4EFE6),
+    primaryOnFill: Color(0xFF000000),
+    barMuted: Color(0xFF262420),
+    barActive: Color(0xFFF4EFE6),
+    positive: Color(0xFF4CC38A),
+    negative: Color(0xFFE5484D),
+    caution: Color(0xFFD99B26),
+    isLight: false,
+    isAmoled: true,
+  );
+
+  static const TechnicalPalette warmLight = TechnicalPalette(
+    deepest: Color(0xFFEFE9DF),
+    background: Color(0xFFF7F4EE),
+    card: Color(0xFFFDFBF7),
+    raised: Color(0xFFEFE9DF),
+    hairline: Color(0x1D1F1B16),
+    hairlineStrong: Color(0x331F1B16),
+    textPrimary: Color(0xFF1A1612),
+    textSecondary: Color(0xFF463F36),
+    textMuted: Color(0xFF5E564C),
+    primaryFill: Color(0xFF1A1612),
+    primaryOnFill: Color(0xFFFDFBF7),
+    barMuted: Color(0xFFE2DACE),
+    barActive: Color(0xFF1A1612),
+    positive: Color(0xFF15803D),
+    negative: Color(0xFFDC2626),
+    caution: Color(0xFFB45309),
+    isLight: true,
+  );
+
+  static TechnicalPalette resolve({
+    required String ramp,
+    required bool dark,
+    bool amoled = false,
+  }) {
+    final key = kValidNeutralRamps.contains(ramp) ? ramp : 'graphite';
+    switch (key) {
+      case 'ink':
+        if (!dark) {
+          return inkLight;
+        }
+        return amoled ? inkAmoled : inkDark;
+      case 'warm':
+        if (!dark) {
+          return warmLight;
+        }
+        return amoled ? warmAmoled : warmDark;
+      default:
+        if (!dark) {
+          return graphiteLight;
+        }
+        return amoled ? graphiteAmoled : graphiteDark;
+    }
+  }
+
+  /// Neutral border color helper.
+  Color borderColor({bool strong = false}) => strong ? hairlineStrong : hairline;
+
+  /// Soft neutral shadow solely for floating overlays (dock, sheets). Zero shadow on dark cards.
+  List<BoxShadow> get floatingShadow {
+    if (isLight) {
+      return const [
+        BoxShadow(
+          color: Color(0x14000000),
+          blurRadius: 20,
+          offset: Offset(0, 8),
+        ),
+        BoxShadow(
+          color: Color(0x0A000000),
+          blurRadius: 3,
+          offset: Offset(0, 1),
+        ),
+      ];
+    }
+    return const [
+      BoxShadow(
+        color: Color(0x73000000),
+        blurRadius: 24,
+        offset: Offset(0, 10),
+      ),
+    ];
+  }
+
+  @override
+  TechnicalPalette copyWith({
+    Color? deepest,
+    Color? background,
+    Color? card,
+    Color? raised,
+    Color? hairline,
+    Color? hairlineStrong,
+    Color? textPrimary,
+    Color? textSecondary,
+    Color? textMuted,
+    Color? primaryFill,
+    Color? primaryOnFill,
+    Color? barMuted,
+    Color? barActive,
+    Color? positive,
+    Color? negative,
+    Color? caution,
+    bool? isLight,
+    bool? isAmoled,
+  }) {
+    return TechnicalPalette(
+      deepest: deepest ?? this.deepest,
+      background: background ?? this.background,
+      card: card ?? this.card,
+      raised: raised ?? this.raised,
+      hairline: hairline ?? this.hairline,
+      hairlineStrong: hairlineStrong ?? this.hairlineStrong,
+      textPrimary: textPrimary ?? this.textPrimary,
+      textSecondary: textSecondary ?? this.textSecondary,
+      textMuted: textMuted ?? this.textMuted,
+      primaryFill: primaryFill ?? this.primaryFill,
+      primaryOnFill: primaryOnFill ?? this.primaryOnFill,
+      barMuted: barMuted ?? this.barMuted,
+      barActive: barActive ?? this.barActive,
+      positive: positive ?? this.positive,
+      negative: negative ?? this.negative,
+      caution: caution ?? this.caution,
+      isLight: isLight ?? this.isLight,
+      isAmoled: isAmoled ?? this.isAmoled,
+    );
+  }
+
+  @override
+  TechnicalPalette lerp(ThemeExtension<TechnicalPalette>? other, double t) {
+    if (other is! TechnicalPalette) {
+      return this;
+    }
+    return TechnicalPalette(
+      deepest: Color.lerp(deepest, other.deepest, t)!,
+      background: Color.lerp(background, other.background, t)!,
+      card: Color.lerp(card, other.card, t)!,
+      raised: Color.lerp(raised, other.raised, t)!,
+      hairline: Color.lerp(hairline, other.hairline, t)!,
+      hairlineStrong: Color.lerp(hairlineStrong, other.hairlineStrong, t)!,
+      textPrimary: Color.lerp(textPrimary, other.textPrimary, t)!,
+      textSecondary: Color.lerp(textSecondary, other.textSecondary, t)!,
+      textMuted: Color.lerp(textMuted, other.textMuted, t)!,
+      primaryFill: Color.lerp(primaryFill, other.primaryFill, t)!,
+      primaryOnFill: Color.lerp(primaryOnFill, other.primaryOnFill, t)!,
+      barMuted: Color.lerp(barMuted, other.barMuted, t)!,
+      barActive: Color.lerp(barActive, other.barActive, t)!,
+      positive: Color.lerp(positive, other.positive, t)!,
+      negative: Color.lerp(negative, other.negative, t)!,
+      caution: Color.lerp(caution, other.caution, t)!,
+      isLight: t < 0.5 ? isLight : other.isLight,
+      isAmoled: t < 0.5 ? isAmoled : other.isAmoled,
+    );
   }
 }
 
-// ── Seed colors ─────────────────────────────────────────────────────────────
-const Map<String, Color> kSeedColors = {
-  'violet': Color(0xFF6750A4),
-  'blue': Color(0xFF0061A4),
-  'green': Color(0xFF386A1F),
-  'rose': Color(0xFF9C4257),
-  'amber': Color(0xFF785900),
-  'teal': Color(0xFF006874),
-  'orange': Color(0xFFBF360C),
-  'indigo': Color(0xFF283593),
-  'cyan': Color(0xFF00838F),
-  'pink': Color(0xFFAD1457),
-  'lime': Color(0xFF558B2F),
-  'deep_purple': Color(0xFF4527A0),
-  'crimson': Color(0xFFB71C1C),
-  'midnight': Color(0xFF1A237E),
-  // Greens
-  'forest': Color(0xFF1B5E20),
-  'mint': Color(0xFF00695C),
-  'olive': Color(0xFF827717),
-  'sage': Color(0xFF33691E),
-  // Blues
-  'sky': Color(0xFF0277BD),
-  'navy': Color(0xFF0D47A1),
-  'cobalt': Color(0xFF1565C0),
-  'ocean': Color(0xFF006064),
-  // Others
-  'coral': Color(0xFFD84315),
-  'gold': Color(0xFFF9A825),
-  'slate': Color(0xFF37474F),
-  'magenta': Color(0xFF880E4F),
-  'turquoise': Color(0xFF004D40),
-  'brown': Color(0xFF4E342E),
-  'lavender': Color(0xFF6A1B9A),
+/// Unified color accessors (monochrome neutral chrome + toned semantic data dots).
+class AppColors {
+  // Light neutrals
+  static const Color lightBg = Color(0xFFFAFAFA);
+  static const Color lightCard = Color(0xFFFFFFFF);
+  static const Color lightSurface = Color(0xFFF4F4F5);
+  static const Color lightPrimary = Color(0xFF171717);
+  static const Color lightBorder = Color(0x14171717);
+
+  // Dark neutrals
+  static const Color darkBg = Color(0xFF141415);
+  static const Color darkCard = Color(0xFF19191B);
+  static const Color darkSurface = Color(0xFF232325);
+  static const Color darkPrimary = Color(0xFFEDEDED);
+  static const Color darkBorder = Color(0x14EDEDED);
+
+  // Neutral primary alias
+  static const Color primary = Color(0xFF171717);
+
+  // Toned semantic status colors (ONLY for tiny status dots & short semantic data labels)
+  static const Color good = Color(0xFF4CC38A);
+  static const Color fair = Color(0xFFD99B26);
+  static const Color poor = Color(0xFFE5484D);
+  static const Color borrowed = Color(0xFFD99B26);
+  static const Color available = Color(0xFF4CC38A);
+
+  // Neutralized category aliases (zero rainbow chrome across legacy call sites)
+  static const Color laptopColor = Color(0xFFA1A1A6);
+  static const Color networkColor = Color(0xFFA1A1A6);
+  static const Color printerColor = Color(0xFFA1A1A6);
+  static const Color electronicColor = Color(0xFFA1A1A6);
+  static const Color employeeColor = Color(0xFFA1A1A6);
+  static const Color expenseColor = Color(0xFFA1A1A6);
+  static const Color billColor = Color(0xFFA1A1A6);
+  static const Color subscriptionColor = Color(0xFFA1A1A6);
+  static const Color vendorColor = Color(0xFFA1A1A6);
+
+  /// Returns context-aware card surface color respecting the active neutral ramp & AMOLED.
+  static Color cardSurface(BuildContext context) {
+    return TechnicalPalette.of(context).card;
+  }
+
+  /// Returns context-aware subtle border color.
+  static Color borderColor(BuildContext context, {bool strong = false}) {
+    return TechnicalPalette.of(context).borderColor(strong: strong);
+  }
+}
+
+// ── Legacy map kept ONLY for clean fallback in any external callers ──────────
+const Map<String, Color> kNeutralRampPreviews = {
+  'graphite': Color(0xFF141415),
+  'ink': Color(0xFF0B0D14),
+  'warm': Color(0xFF161513),
 };
 
-const Map<String, String> kSeedLabels = {
-  'violet': 'Violet',
-  'blue': 'Blue',
-  'green': 'Green',
-  'rose': 'Rose',
-  'amber': 'Amber',
-  'teal': 'Teal',
-  'orange': 'Orange',
-  'indigo': 'Indigo',
-  'cyan': 'Cyan',
-  'pink': 'Pink',
-  'lime': 'Lime',
-  'deep_purple': 'Deep Purple',
-  'crimson': 'Crimson',
-  'midnight': 'Midnight',
-  'forest': 'Forest',
-  'mint': 'Mint',
-  'olive': 'Olive',
-  'sage': 'Sage',
-  'sky': 'Sky Blue',
-  'navy': 'Navy',
-  'cobalt': 'Cobalt',
-  'ocean': 'Ocean',
-  'coral': 'Coral',
-  'gold': 'Gold',
-  'slate': 'Slate',
-  'magenta': 'Magenta',
-  'turquoise': 'Turquoise',
-  'brown': 'Brown',
-  'lavender': 'Lavender',
-};
-
-Color seedColor(String key) => kSeedColors[key] ?? const Color(0xFF6750A4);
-
-// ── Fonts ─────────────────────────────────────────────────────────────────────
-/// Key stored in AppSettings.appFont → display label shown in Settings UI.
+// ── Fonts (all 10 retained; default is 'space_grotesk') ──────────────────────
 const Map<String, String> kFonts = {
+  'space_grotesk': 'Space Grotesk',
   'default': 'System Default',
   'plus_jakarta_sans': 'Plus Jakarta Sans',
   'dm_sans': 'DM Sans',
   'inter': 'Inter',
   'nunito_sans': 'Nunito Sans',
-  'space_grotesk': 'Space Grotesk',
   'outfit': 'Outfit',
   'sora': 'Sora',
   'poppins': 'Poppins',
@@ -137,6 +460,8 @@ const Map<String, String> kFonts = {
 
 TextTheme _applyFont(String font, TextTheme base) {
   switch (font) {
+    case 'space_grotesk':
+      return GoogleFonts.spaceGroteskTextTheme(base);
     case 'plus_jakarta_sans':
       return GoogleFonts.plusJakartaSansTextTheme(base);
     case 'dm_sans':
@@ -145,8 +470,6 @@ TextTheme _applyFont(String font, TextTheme base) {
       return GoogleFonts.interTextTheme(base);
     case 'nunito_sans':
       return GoogleFonts.nunitoSansTextTheme(base);
-    case 'space_grotesk':
-      return GoogleFonts.spaceGroteskTextTheme(base);
     case 'outfit':
       return GoogleFonts.outfitTextTheme(base);
     case 'sora':
@@ -158,11 +481,10 @@ TextTheme _applyFont(String font, TextTheme base) {
     case 'jetbrains_mono':
       return GoogleFonts.jetBrainsMonoTextTheme(base);
     default:
-      return base; // Flutter default
+      return base;
   }
 }
 
-/// themeMode: 'system' | 'light' | 'dark'
 ThemeMode resolveThemeMode(String mode) {
   switch (mode) {
     case 'light':
@@ -174,128 +496,164 @@ ThemeMode resolveThemeMode(String mode) {
   }
 }
 
-/// [dynamicScheme] — when provided (Android 12+),
-/// uses the device's wallpaper-extracted palette instead of [seed].
-/// [amoled] — forces pure-black surfaces on any dark theme.
 ThemeData buildTheme({
-  required String seed,
+  String neutralRamp = 'graphite',
+  String? seed,
   required bool dark,
   bool amoled = false,
-  String appFont = 'default',
+  String appFont = 'space_grotesk',
   ColorScheme? dynamicScheme,
 }) {
-  final ColorScheme base;
+  final effectiveRamp = kValidNeutralRamps.contains(neutralRamp)
+      ? neutralRamp
+      : (seed != null && kValidNeutralRamps.contains(seed) ? seed : 'graphite');
 
-  if (dynamicScheme != null) {
-    // Device palette: apply AMOLED surface override if requested.
-    base = (dark && amoled)
-        ? dynamicScheme.copyWith(
-            surface: Colors.black,
-            onSurface: const Color(0xFFF8FAFC),
-            onSurfaceVariant: const Color(0xFFCBD5E1),
-            surfaceContainerLowest: const Color(0xFF0C0C10),
-            surfaceContainerLow: const Color(0xFF141419),
-            surfaceContainer: const Color(0xFF1A1A22),
-            surfaceContainerHigh: const Color(0xFF22222C),
-            surfaceContainerHighest: const Color(0xFF2B2B38),
-            outline: const Color(0xFF4C4C5E),
-            outlineVariant: const Color(0xFF383848),
-          )
-        : dynamicScheme;
-  } else {
-    final sColor = kSeedColors[seed] ?? const Color(0xFF6750A4);
-    final seeded = ColorScheme.fromSeed(
-      seedColor: sColor,
-      brightness: dark ? Brightness.dark : Brightness.light,
-    );
-    base = (dark && amoled)
-        ? seeded.copyWith(
-            surface: Colors.black,
-            onSurface: const Color(0xFFF8FAFC),
-            onSurfaceVariant: const Color(0xFFCBD5E1),
-            surfaceContainerLowest: const Color(0xFF0C0C10),
-            surfaceContainerLow: const Color(0xFF141419),
-            surfaceContainer: const Color(0xFF1A1A22),
-            surfaceContainerHigh: const Color(0xFF22222C),
-            surfaceContainerHighest: const Color(0xFF2B2B38),
-            outline: const Color(0xFF4C4C5E),
-            outlineVariant: const Color(0xFF383848),
-          )
-        : seeded;
-  }
+  final p = TechnicalPalette.resolve(
+    ramp: effectiveRamp,
+    dark: dark,
+    amoled: amoled,
+  );
 
-  return _base(base, appFont, isAmoled: dark && amoled);
+  final cs = ColorScheme(
+    brightness: dark ? Brightness.dark : Brightness.light,
+    primary: p.primaryFill,
+    onPrimary: p.primaryOnFill,
+    primaryContainer: p.raised,
+    onPrimaryContainer: p.textPrimary,
+    secondary: p.textSecondary,
+    onSecondary: p.background,
+    secondaryContainer: p.raised,
+    onSecondaryContainer: p.textPrimary,
+    tertiary: p.textSecondary,
+    onTertiary: p.background,
+    tertiaryContainer: p.raised,
+    onTertiaryContainer: p.textPrimary,
+    error: p.negative,
+    onError: Colors.white,
+    errorContainer: p.negative.withValues(alpha: 0.14),
+    onErrorContainer: p.negative,
+    surface: p.background,
+    onSurface: p.textPrimary,
+    onSurfaceVariant: p.textSecondary,
+    surfaceContainerLowest: p.deepest,
+    surfaceContainerLow: p.card,
+    surfaceContainer: p.card,
+    surfaceContainerHigh: p.raised,
+    surfaceContainerHighest: p.raised,
+    outline: p.hairlineStrong,
+    outlineVariant: p.hairline,
+    shadow: Colors.black,
+    scrim: Colors.black,
+    inverseSurface: p.primaryFill,
+    onInverseSurface: p.primaryOnFill,
+    inversePrimary: p.primaryOnFill,
+  );
+
+  return _base(cs, p, appFont);
 }
 
-ThemeData _base(ColorScheme cs, String appFont, {bool isAmoled = false}) {
+ThemeData _base(ColorScheme cs, TechnicalPalette p, String appFont) {
   final baseTextTheme = ThemeData(brightness: cs.brightness).textTheme;
   final fontTextTheme = _applyFont(appFont, baseTextTheme);
 
-  const tabularFigures = [FontFeature.tabularFigures()];
+  const tabular = [FontFeature.tabularFigures()];
   final readableTextTheme = fontTextTheme.copyWith(
-    headlineLarge: fontTextTheme.headlineLarge?.copyWith(
-      fontWeight: FontWeight.w800,
+    displaySmall: fontTextTheme.displaySmall?.copyWith(
+      fontWeight: FontWeight.w500,
       letterSpacing: -0.5,
-      fontFeatures: tabularFigures,
+      color: p.textPrimary,
+      fontFeatures: tabular,
+    ),
+    headlineLarge: fontTextTheme.headlineLarge?.copyWith(
+      fontWeight: FontWeight.w500,
+      letterSpacing: -0.4,
+      color: p.textPrimary,
+      fontFeatures: tabular,
     ),
     headlineMedium: fontTextTheme.headlineMedium?.copyWith(
-      fontWeight: FontWeight.w800,
-      letterSpacing: -0.4,
-      fontFeatures: tabularFigures,
+      fontWeight: FontWeight.w500,
+      letterSpacing: -0.3,
+      color: p.textPrimary,
+      fontFeatures: tabular,
     ),
     headlineSmall: fontTextTheme.headlineSmall?.copyWith(
-      fontWeight: FontWeight.w700,
-      letterSpacing: -0.3,
-      fontFeatures: tabularFigures,
+      fontWeight: FontWeight.w500,
+      letterSpacing: -0.2,
+      color: p.textPrimary,
+      fontFeatures: tabular,
     ),
     titleLarge: fontTextTheme.titleLarge?.copyWith(
-      fontWeight: FontWeight.w700,
-      letterSpacing: -0.2,
-      fontFeatures: tabularFigures,
+      fontWeight: FontWeight.w500,
+      letterSpacing: -0.1,
+      color: p.textPrimary,
+      fontFeatures: tabular,
     ),
     titleMedium: fontTextTheme.titleMedium?.copyWith(
-      fontWeight: FontWeight.w700,
-      fontFeatures: tabularFigures,
+      fontWeight: FontWeight.w500,
+      letterSpacing: 0,
+      color: p.textPrimary,
+      fontFeatures: tabular,
     ),
     titleSmall: fontTextTheme.titleSmall?.copyWith(
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w500,
       fontSize: 14,
-      fontFeatures: tabularFigures,
+      letterSpacing: 0,
+      color: p.textPrimary,
+      fontFeatures: tabular,
     ),
     bodyLarge: fontTextTheme.bodyLarge?.copyWith(
-      fontWeight: FontWeight.w500,
-      fontFeatures: tabularFigures,
+      fontWeight: FontWeight.w400,
+      fontSize: 15,
+      letterSpacing: 0,
+      color: p.textPrimary,
+      fontFeatures: tabular,
     ),
     bodyMedium: fontTextTheme.bodyMedium?.copyWith(
-      fontWeight: FontWeight.w500,
-      fontFeatures: tabularFigures,
+      fontWeight: FontWeight.w400,
+      fontSize: 14,
+      letterSpacing: 0,
+      color: p.textSecondary,
+      fontFeatures: tabular,
     ),
     bodySmall: fontTextTheme.bodySmall?.copyWith(
-      color: isAmoled ? const Color(0xFF94A3B8) : cs.onSurface.withValues(alpha: 0.65),
+      fontWeight: FontWeight.w400,
       fontSize: 12,
-      fontWeight: FontWeight.w500,
-      fontFeatures: tabularFigures,
+      letterSpacing: 0,
+      color: p.textMuted,
+      fontFeatures: tabular,
     ),
     labelLarge: fontTextTheme.labelLarge?.copyWith(
-      fontWeight: FontWeight.w700,
-      letterSpacing: 0.2,
-      fontFeatures: tabularFigures,
+      fontWeight: FontWeight.w500,
+      fontSize: 14,
+      letterSpacing: 0,
+      color: p.textPrimary,
+      fontFeatures: tabular,
+    ),
+    labelMedium: fontTextTheme.labelMedium?.copyWith(
+      fontWeight: FontWeight.w500,
+      fontSize: 12,
+      letterSpacing: 0,
+      color: p.textSecondary,
+      fontFeatures: tabular,
     ),
     labelSmall: fontTextTheme.labelSmall?.copyWith(
-      fontWeight: FontWeight.w700,
-      fontSize: 11,
-      letterSpacing: 0.5,
-      color: isAmoled ? const Color(0xFF94A3B8) : cs.onSurface.withValues(alpha: 0.7),
-      fontFeatures: tabularFigures,
+      fontWeight: FontWeight.w400,
+      fontSize: 11.5,
+      letterSpacing: 0,
+      color: p.textMuted,
+      fontFeatures: tabular,
     ),
   );
 
   return ThemeData(
     colorScheme: cs,
-    scaffoldBackgroundColor: cs.surface,
+    extensions: [p],
+    scaffoldBackgroundColor: p.background,
     useMaterial3: true,
+    splashFactory: NoSplash.splashFactory,
+    highlightColor: p.hairline,
     textTheme: readableTextTheme,
-    // Android 15+ predictive back gesture support with smooth Cupertino transitions.
+    iconTheme: IconThemeData(color: p.textSecondary, size: 20),
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
       TargetPlatform.android: CupertinoPageTransitionsBuilder(),
       TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
@@ -305,178 +663,308 @@ ThemeData _base(ColorScheme cs, String appFont, {bool isAmoled = false}) {
       elevation: 0,
       scrolledUnderElevation: 0,
       backgroundColor: Colors.transparent,
-      foregroundColor: cs.onSurface,
+      foregroundColor: p.textPrimary,
+      iconTheme: IconThemeData(color: p.textPrimary, size: 20),
       systemOverlayStyle: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness:
-            cs.brightness == Brightness.dark ? Brightness.light : Brightness.dark,
-        statusBarBrightness:
-            cs.brightness == Brightness.dark ? Brightness.dark : Brightness.light,
+        statusBarIconBrightness: p.isLight ? Brightness.dark : Brightness.light,
+        statusBarBrightness: p.isLight ? Brightness.light : Brightness.dark,
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarIconBrightness: p.isLight ? Brightness.dark : Brightness.light,
       ),
-      titleTextStyle: TextStyle(
-        fontSize: 20,
-        fontWeight: FontWeight.w800,
-        color: cs.onSurface,
-        letterSpacing: -0.3,
+      titleTextStyle: readableTextTheme.titleLarge?.copyWith(
+        fontSize: 18,
+        fontWeight: FontWeight.w500,
+        color: p.textPrimary,
+        letterSpacing: 0,
       ),
-    ),
-    navigationBarTheme: NavigationBarThemeData(
-      indicatorShape: const RoundedSquareBorder(
-        borderRadius: 14,
-        size: 40,
-      ),
-      overlayColor: WidgetStateProperty.all(Colors.transparent),
-      labelTextStyle: WidgetStateProperty.resolveWith((states) {
-        final style = readableTextTheme.labelMedium ?? const TextStyle();
-        if (states.contains(WidgetState.selected)) {
-          return style.copyWith(
-              fontSize: (style.fontSize ?? 12) - 1,
-              fontWeight: FontWeight.bold);
-        }
-        return style.copyWith(fontSize: (style.fontSize ?? 12) - 1);
-      }),
     ),
     cardTheme: CardThemeData(
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: isAmoled
-            ? const BorderSide(color: Color(0xFF282834), width: 1)
-            : BorderSide.none,
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: p.hairline, width: 1),
       ),
       elevation: 0,
-      color: isAmoled
-          ? const Color(0xFF131318)
-          : cs.surfaceContainerHighest.withValues(alpha: 0.3),
+      color: p.card,
+      surfaceTintColor: Colors.transparent,
     ),
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: isAmoled ? const Color(0xFF131318) : cs.surface,
+      backgroundColor: p.card,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: isAmoled ? const Color(0xFF131318) : cs.surface,
+      backgroundColor: p.card,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
-        side: BorderSide(
-          color: isAmoled
-              ? const Color(0xFF2E2E3C)
-              : cs.outlineVariant.withValues(alpha: 0.22),
-          width: 1,
-        ),
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: p.hairlineStrong, width: 1),
+      ),
+      titleTextStyle: readableTextTheme.titleLarge?.copyWith(
+        fontSize: 17,
+        fontWeight: FontWeight.w500,
+        color: p.textPrimary,
+      ),
+      contentTextStyle: readableTextTheme.bodyMedium?.copyWith(
+        color: p.textSecondary,
       ),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      elevation: 0,
+      backgroundColor: p.primaryFill,
+      contentTextStyle: readableTextTheme.bodyMedium?.copyWith(
+        color: p.primaryOnFill,
+        fontWeight: FontWeight.w500,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
     ),
     listTileTheme: ListTileThemeData(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      textColor: isAmoled ? const Color(0xFFF8FAFC) : null,
-      iconColor: isAmoled ? const Color(0xFFCBD5E1) : null,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      textColor: p.textPrimary,
+      iconColor: p.textSecondary,
+      dense: false,
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: isAmoled
-          ? const Color(0xFF131318)
-          : cs.surfaceContainerHighest.withValues(alpha: 0.3),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+      fillColor: p.raised,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      hintStyle: readableTextTheme.bodyMedium?.copyWith(color: p.textMuted),
+      labelStyle: readableTextTheme.bodyMedium?.copyWith(color: p.textSecondary),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: p.hairline, width: 1),
+      ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(
-          color: isAmoled
-              ? const Color(0xFF2E2E3C)
-              : cs.outlineVariant.withValues(alpha: 0.25),
-          width: 1,
-        ),
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: p.hairline, width: 1),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: cs.primary, width: 2),
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: p.hairlineStrong, width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: cs.error, width: 1.5),
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: p.negative, width: 1.2),
       ),
       focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: cs.error, width: 2),
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: p.negative, width: 1.5),
       ),
     ),
     popupMenuTheme: PopupMenuThemeData(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      color: isAmoled
-          ? const Color(0xFF1B1B22)
-          : (cs.brightness == Brightness.dark ? const Color(0xFF22222E) : cs.surfaceContainerHighest),
-      elevation: 6,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: p.hairlineStrong, width: 1),
+      ),
+      color: p.card,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      textStyle: readableTextTheme.bodyMedium?.copyWith(color: p.textPrimary),
     ),
     dropdownMenuTheme: DropdownMenuThemeData(
       menuStyle: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(p.card),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        elevation: const WidgetStatePropertyAll(0),
+        side: WidgetStatePropertyAll(BorderSide(color: p.hairlineStrong)),
         shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       ),
     ),
     dividerTheme: DividerThemeData(
-      color: isAmoled
-          ? const Color(0xFF262632)
-          : cs.outlineVariant.withValues(alpha: 0.18),
+      color: p.hairline,
       thickness: 1,
-      space: 24,
+      space: 1,
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: p.primaryFill,
+      linearTrackColor: p.barMuted,
+      circularTrackColor: p.barMuted,
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return p.primaryOnFill;
+        }
+        return p.textMuted;
+      }),
+      trackColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return p.primaryFill;
+        }
+        return p.raised;
+      }),
+      trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return Colors.transparent;
+        }
+        return p.hairlineStrong;
+      }),
+    ),
+    checkboxTheme: CheckboxThemeData(
+      fillColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return p.primaryFill;
+        }
+        return Colors.transparent;
+      }),
+      checkColor: WidgetStatePropertyAll(p.primaryOnFill),
+      side: BorderSide(color: p.hairlineStrong, width: 1.4),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+    ),
+    sliderTheme: SliderThemeData(
+      activeTrackColor: p.primaryFill,
+      inactiveTrackColor: p.barMuted,
+      thumbColor: p.primaryFill,
+      overlayColor: p.hairline,
+      trackHeight: 3,
+      valueIndicatorColor: p.primaryFill,
+      valueIndicatorTextStyle: readableTextTheme.labelMedium?.copyWith(color: p.primaryOnFill),
+    ),
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(
+        color: p.primaryFill,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      textStyle: readableTextTheme.labelSmall?.copyWith(color: p.primaryOnFill),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: p.raised,
+      selectedColor: p.primaryFill,
+      disabledColor: p.raised,
+      side: BorderSide(color: p.hairline),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      labelStyle: readableTextTheme.labelMedium?.copyWith(color: p.textSecondary),
+      secondaryLabelStyle: readableTextTheme.labelMedium?.copyWith(color: p.primaryOnFill),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return p.primaryFill;
+          }
+          return p.raised;
+        }),
+        foregroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return p.primaryOnFill;
+          }
+          return p.textSecondary;
+        }),
+        side: WidgetStatePropertyAll(BorderSide(color: p.hairline, width: 1)),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+        textStyle: WidgetStatePropertyAll(
+          readableTextTheme.labelMedium?.copyWith(fontWeight: FontWeight.w500),
+        ),
+      ),
+    ),
+    tabBarTheme: TabBarThemeData(
+      labelColor: p.textPrimary,
+      unselectedLabelColor: p.textMuted,
+      dividerColor: p.hairline,
+      indicatorColor: p.primaryFill,
+      labelStyle: readableTextTheme.labelLarge?.copyWith(fontWeight: FontWeight.w500),
+      unselectedLabelStyle: readableTextTheme.labelLarge?.copyWith(fontWeight: FontWeight.w400),
+    ),
+    datePickerTheme: DatePickerThemeData(
+      backgroundColor: p.card,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: p.hairlineStrong),
+      ),
+      headerBackgroundColor: p.card,
+      headerForegroundColor: p.textPrimary,
+      dayForegroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return p.primaryOnFill;
+        }
+        return p.textPrimary;
+      }),
+      dayBackgroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return p.primaryFill;
+        }
+        return Colors.transparent;
+      }),
+      todayForegroundColor: WidgetStatePropertyAll(p.textPrimary),
+      todayBorder: BorderSide(color: p.hairlineStrong, width: 1.2),
+      dividerColor: p.hairline,
+    ),
+    timePickerTheme: TimePickerThemeData(
+      backgroundColor: p.card,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: p.hairlineStrong),
+      ),
+      dialBackgroundColor: p.raised,
+      dialHandColor: p.primaryFill,
+      dialTextColor: p.textPrimary,
+      hourMinuteColor: p.raised,
+      hourMinuteTextColor: p.textPrimary,
+      dayPeriodColor: p.raised,
+      dayPeriodTextColor: p.textPrimary,
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      elevation: 3,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      elevation: 0,
+      backgroundColor: p.primaryFill,
+      foregroundColor: p.primaryOnFill,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         elevation: 0,
-        backgroundColor: cs.primary,
-        foregroundColor: cs.onPrimary,
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        backgroundColor: p.primaryFill,
+        foregroundColor: p.primaryOnFill,
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         textStyle: readableTextTheme.labelLarge?.copyWith(
-          fontWeight: FontWeight.w700,
-          fontSize: 15,
+          fontWeight: FontWeight.w500,
+          fontSize: 14.5,
         ),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         elevation: 0,
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        backgroundColor: p.primaryFill,
+        foregroundColor: p.primaryOnFill,
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         textStyle: readableTextTheme.labelLarge?.copyWith(
-          fontWeight: FontWeight.w700,
-          fontSize: 15,
+          fontWeight: FontWeight.w500,
+          fontSize: 14.5,
         ),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        side: BorderSide(
-          color: isAmoled
-              ? const Color(0xFF2E2E3C)
-              : cs.outlineVariant.withValues(alpha: 0.35),
-        ),
+        foregroundColor: p.textPrimary,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        side: BorderSide(color: p.hairlineStrong, width: 1),
         textStyle: readableTextTheme.labelLarge?.copyWith(
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w500,
           fontSize: 14,
         ),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        foregroundColor: p.textPrimary,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         textStyle: readableTextTheme.labelLarge?.copyWith(
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w500,
         ),
       ),
     ),
@@ -484,8 +972,7 @@ ThemeData _base(ColorScheme cs, String appFont, {bool isAmoled = false}) {
 }
 
 /// Fixed-width, highly legible font specifically tuned for emails, passwords,
-/// serial numbers, and security credentials where uppercase 'I' (eye), lowercase 'l' (el),
-/// and digit '1' (one) or '0' (zero) and 'O' (oh) must be distinctly recognizable.
+/// serial numbers, IP/MAC addresses, and tabular hardware metadata.
 TextStyle credentialFont({
   TextStyle? baseStyle,
   double? fontSize,
@@ -499,6 +986,6 @@ TextStyle credentialFont({
     fontWeight: fontWeight,
     color: color,
     letterSpacing: letterSpacing,
+    fontFeatures: const [FontFeature.tabularFigures()],
   );
 }
-

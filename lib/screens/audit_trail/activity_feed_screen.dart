@@ -1,6 +1,6 @@
 // lib/screens/audit_trail/activity_feed_screen.dart
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import '../../database/database_helper.dart';
 import '../../services/audit_export_service.dart';
@@ -24,11 +24,51 @@ class _ActivityFeedScreenState extends State<ActivityFeedScreen> {
   List<Map<String, dynamic>> _filtered = [];
   DateTimeRange? _dateRange;
   bool _loading = true;
-  bool _showSearch = false;
+  final Set<int> _selectedIds = {};
+  bool get _isSelectionMode => _selectedIds.isNotEmpty;
+
+  void _toggleSelection(int id) {
+    setState(() {
+      if (_selectedIds.contains(id)) {
+        _selectedIds.remove(id);
+      } else {
+        _selectedIds.add(id);
+      }
+    });
+  }
+
+  Future<void> _bulkDeleteSelected() async {
+    final count = _selectedIds.length;
+    if (count == 0) {
+      return;
+    }
+    final ok = await showConfirmDialog(
+      context,
+      title: 'Delete Audit Events',
+      message: 'Permanently delete $count selected audit event${count == 1 ? '' : 's'}?',
+      confirmText: 'Delete',
+    );
+    if (!ok || !mounted) {
+      return;
+    }
+    await _db.deleteAuditActivities(_selectedIds.toList());
+    if (!mounted) {
+      return;
+    }
+    setState(() => _selectedIds.clear());
+    showSnack(context, '$count audit event${count == 1 ? '' : 's'} deleted');
+    _load();
+  }
 
   @override
   void initState() {
     super.initState();
+    final cached = _db.cachedAuditActivities;
+    if (cached != null) {
+      _activities = cached;
+      _filtered = List.from(cached);
+      _loading = false;
+    }
     _tablesListenable = _db.tables(['audit_activities']);
     _tablesListenable.addListener(_onChanged);
     _load();
@@ -70,8 +110,16 @@ class _ActivityFeedScreenState extends State<ActivityFeedScreen> {
             return false;
           }
           final day = DateTime(dt.year, dt.month, dt.day);
-          final start = DateTime(_dateRange!.start.year, _dateRange!.start.month, _dateRange!.start.day);
-          final end = DateTime(_dateRange!.end.year, _dateRange!.end.month, _dateRange!.end.day);
+          final start = DateTime(
+            _dateRange!.start.year,
+            _dateRange!.start.month,
+            _dateRange!.start.day,
+          );
+          final end = DateTime(
+            _dateRange!.end.year,
+            _dateRange!.end.month,
+            _dateRange!.end.day,
+          );
           if (day.isBefore(start) || day.isAfter(end)) {
             return false;
           }
@@ -88,11 +136,11 @@ class _ActivityFeedScreenState extends State<ActivityFeedScreen> {
   }
 
   Future<void> _pickDateRange() async {
-    final picked = await showDateRangePicker(
+    final picked = await showTechnicalDateRangePickerSheet(
       context: context,
       firstDate: DateTime(2020),
       lastDate: DateTime.now(),
-      initialDateRange: _dateRange,
+      initialRange: _dateRange,
     );
     if (picked != null && mounted) {
       _dateRange = picked;
@@ -126,9 +174,9 @@ class _ActivityFeedScreenState extends State<ActivityFeedScreen> {
     final ok = await showConfirmDialog(
       context,
       title: 'Clear Audit Trail',
-      message: 'Are you sure you want to permanently clear all audit activity records? This action cannot be undone.',
+      message:
+          'Permanently clear all audit activity records? This action cannot be undone.',
       confirmText: 'Clear All',
-      confirmColor: Colors.red,
     );
     if (!ok || !mounted) {
       return;
@@ -140,51 +188,54 @@ class _ActivityFeedScreenState extends State<ActivityFeedScreen> {
     }
   }
 
+  Color _dotForAction(TechnicalPalette p, String action) {
+    if (action == 'CREATE' || action == 'ONBOARD') {
+      return p.positive;
+    }
+    if (action == 'DELETE' || action == 'OFFBOARD') {
+      return p.negative;
+    }
+    return p.caution;
+  }
+
+  String _shortDate(String ts) {
+    final dt = DateTime.tryParse(ts);
+    if (dt == null) {
+      return ts.length >= 5 ? ts.substring(0, 5) : ts;
+    }
+    return DateFormat('MM/dd').format(dt);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
+    final p = TechnicalPalette.of(context);
 
     return Scaffold(
-      appBar: FintechAppBar(
-        title: 'Audit & Activity Trail',
+      appBar: TechnicalAppBar(
+        title: 'Audit trail',
         subtitle: '${_filtered.length} recorded events',
         actions: [
-          FintechCircleButton(
-            icon: _showSearch ? Icons.search_off_rounded : Icons.search_rounded,
-            tooltip: 'Search',
-            onPressed: () {
-              setState(() {
-                _showSearch = !_showSearch;
-                if (!_showSearch) {
-                  _searchCtrl.clear();
-                  _applyFilters();
-                }
-              });
-            },
-          ),
-          FintechCircleButton(
+          TechnicalIconButton(
             icon: Icons.date_range_rounded,
-            tooltip: 'Filter Date Range',
-            iconColor: _dateRange != null ? cs.primary : null,
+            tooltip: 'Filter date range',
+            iconColor: _dateRange != null ? p.textPrimary : null,
             onPressed: _pickDateRange,
           ),
           if (_activities.isNotEmpty) ...[
-            FintechCircleButton(
-              icon: Icons.table_chart_rounded,
+            TechnicalIconButton(
+              icon: Icons.table_chart_outlined,
               tooltip: 'Export CSV',
               onPressed: _exportCsv,
             ),
-            FintechCircleButton(
-              icon: Icons.picture_as_pdf_rounded,
-              tooltip: 'Export PDF Report',
+            TechnicalIconButton(
+              icon: Icons.picture_as_pdf_outlined,
+              tooltip: 'Export PDF',
               onPressed: _exportPdf,
             ),
-            FintechCircleButton(
-              icon: Icons.delete_sweep_rounded,
-              tooltip: 'Clear Audit Trail',
-              iconColor: cs.error,
+            TechnicalIconButton(
+              icon: Icons.delete_sweep_outlined,
+              tooltip: 'Clear audit trail',
+              iconColor: p.negative,
               onPressed: _clearAuditTrail,
             ),
           ],
@@ -192,25 +243,39 @@ class _ActivityFeedScreenState extends State<ActivityFeedScreen> {
       ),
       body: Column(
         children: [
-          if (_showSearch)
-            SearchBar2(
-              controller: _searchCtrl,
-              hint: 'Search action, entity, or description...',
-              onChanged: (_) {
-                _debounce?.cancel();
-                _debounce = Timer(const Duration(milliseconds: 250), () {
-                  if (mounted) {
-                    _applyFilters();
-                  }
-                });
-              },
-            ),
+          TechnicalSearchSelectionBar(
+            controller: _searchCtrl,
+            hint: 'Search action, entity, or description...',
+            selectionActive: _isSelectionMode,
+            selectedCount: _selectedIds.length,
+            totalCount: _filtered.length,
+            onClearSelection: () => setState(() => _selectedIds.clear()),
+            onDeleteSelected: _bulkDeleteSelected,
+            onSelectAll: () {
+              setState(() {
+                _selectedIds.addAll(
+                  _filtered
+                      .map((a) => a['id'])
+                      .whereType<int>(),
+                );
+              });
+            },
+            onDeselectAll: () => setState(() => _selectedIds.clear()),
+            onChanged: (_) {
+              _debounce?.cancel();
+              _debounce = Timer(const Duration(milliseconds: 250), () {
+                if (mounted) {
+                  _applyFilters();
+                }
+              });
+            },
+          ),
           if (_dateRange != null)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
               child: Row(
                 children: [
-                  FintechFilterPill(
+                  TechnicalFilterPill(
                     label:
                         '${DateFormat('yyyy-MM-dd').format(_dateRange!.start)} → ${DateFormat('yyyy-MM-dd').format(_dateRange!.end)}',
                     selected: true,
@@ -229,86 +294,39 @@ class _ActivityFeedScreenState extends State<ActivityFeedScreen> {
                 : _filtered.isEmpty
                     ? EmptyState(
                         icon: Icons.history_rounded,
-                        title: 'No Audit Events',
-                        subtitle: _searchCtrl.text.isNotEmpty || _dateRange != null
-                            ? 'No audit activities match your current filters.'
-                            : 'No operational activities logged yet.',
+                        title: 'No audit events',
+                        subtitle:
+                            _searchCtrl.text.isNotEmpty || _dateRange != null
+                                ? 'No audit activities match your filters'
+                                : 'No operational activities logged yet',
                       )
                     : ListView.builder(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
                         itemCount: _filtered.length,
                         itemBuilder: (ctx, i) {
                           final a = _filtered[i];
+                          final id = a['id'] as int?;
                           final action = a['action_type'] as String? ?? 'ACTION';
                           final entity = a['entity_type'] as String? ?? 'SYSTEM';
                           final desc = a['description'] as String? ?? '';
-                          final ts = (a['timestamp'] as String? ?? '').replaceAll('T', ' ').split('.').first;
-
-                          Color badgeColor;
-                          if (action == 'CREATE') {
-                            badgeColor = Colors.green;
-                          } else if (action == 'DELETE' || action == 'OFFBOARD') {
-                            badgeColor = Colors.redAccent;
-                          } else if (action == 'UPDATE') {
-                            badgeColor = Colors.blue;
-                          } else {
-                            badgeColor = Colors.amber;
-                          }
+                          final rawTs = a['timestamp'] as String? ?? '';
+                          final ts = rawTs.replaceAll('T', ' ').split('.').first;
+                          final isSelected = id != null && _selectedIds.contains(id);
 
                           return SlideInAndFade(
                             index: i,
-                            child: Container(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: AppColors.cardSurface(context),
-                                borderRadius: BorderRadius.circular(18),
-                                border: Border.all(
-                                  color: isDark
-                                      ? Colors.white.withValues(alpha: 0.08)
-                                      : Colors.black.withValues(alpha: 0.06),
-                                ),
-                              ),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: badgeColor.withValues(alpha: 0.14),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Text(
-                                      action,
-                                      style: TextStyle(
-                                        fontSize: 10.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: badgeColor,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          desc,
-                                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          '$entity • $ts',
-                                          style: TextStyle(
-                                            fontSize: 11.5,
-                                            color: cs.onSurface.withValues(alpha: 0.55),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
+                            child: TechnicalTimelineItem(
+                              dateLabel: _shortDate(rawTs),
+                              title: desc.isNotEmpty ? desc : '$action · $entity',
+                              subtitle: '$action · $entity · $ts',
+                              dotColor: _dotForAction(p, action),
+                              showConnector: i < _filtered.length - 1,
+                              selected: isSelected,
+                              selectionMode: _isSelectionMode,
+                              onTap: (_isSelectionMode && id != null)
+                                  ? () => _toggleSelection(id)
+                                  : null,
+                              onLongPress: id != null ? () => _toggleSelection(id) : null,
                             ),
                           );
                         },

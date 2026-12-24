@@ -1,5 +1,4 @@
-import 'dart:convert';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:file_picker/file_picker.dart';
 import '../../services/company_service.dart';
 import '../../database/database_helper.dart';
@@ -40,81 +39,76 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Future<void> _restoreBackup() async {
     try {
       final result = await FilePickerPlatform.instance.pickFiles(
-          type: FileType.custom, allowedExtensions: ['json', 'enc']);
+          type: FileType.custom, allowedExtensions: ['zip', 'enc', 'json']);
       if (result.isEmpty || !mounted) {
         return;
       }
       final picked = result.first;
-      final rawStr = utf8.decode(await picked.readAsBytes());
+      final rawBytes = await picked.readAsBytes();
 
-      var summary = await DatabaseHelper().inspectBackupJson(rawStr);
+      var preview = await DatabaseHelper().inspectBackupBytes(rawBytes);
       String? passphrase;
 
-      if (summary.isEncrypted && !summary.isValid) {
+      if (preview.errorMessage == 'PASSWORD_REQUIRED') {
         if (!mounted) {
           return;
         }
         final passCtrl = TextEditingController();
-        final okPass = await showDialog<bool>(
+        final okPass = await showTechnicalDialog<bool>(
           context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Encrypted Backup Detected'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Please enter the passphrase used to encrypt this backup:'),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: passCtrl,
-                  obscureText: true,
-                  autofocus: true,
-                  enableSuggestions: false,
-                  autocorrect: false,
-                  decoration: const InputDecoration(
-                    labelText: 'Passphrase',
-                    prefixIcon: Icon(Icons.lock_rounded),
-                  ),
+          title: 'Encrypted backup',
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Enter the passphrase used to encrypt this backup:'),
+              const SizedBox(height: 12),
+              AppTextField(
+                controller: passCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Passphrase',
+                  prefixIcon: Icon(Icons.lock_outline_rounded),
                 ),
-              ],
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Unlock')),
+              ),
             ],
           ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Unlock')),
+          ],
         );
         passphrase = passCtrl.text.trim();
         Future.delayed(const Duration(milliseconds: 350), passCtrl.dispose);
         if (okPass != true || !mounted) {
           return;
         }
-        summary = await DatabaseHelper().inspectBackupJson(rawStr, passphrase: passphrase);
+        preview = await DatabaseHelper().inspectBackupBytes(rawBytes, passphrase: passphrase);
       }
 
       if (!mounted) {
         return;
       }
-      if (!summary.isValid) {
-        showSnack(context, summary.validationError ?? 'Invalid backup file.', error: true);
+      if (!preview.isValid) {
+        showSnack(context, preview.errorMessage ?? 'Invalid backup file.', error: true);
         return;
       }
 
       setState(() => _saving = true);
-      await DatabaseHelper().importJson(rawStr, passphrase: passphrase);
+      await DatabaseHelper().restoreFromBackupBytes(rawBytes, passphrase: passphrase);
       setState(() => _saving = false);
       if (!mounted) {
         return;
       }
       if (CompanyService().name.isNotEmpty) {
-        showSnack(context, 'Backup restored successfully!');
+        showSnack(context, 'Backup restored');
         widget.onDone();
       } else {
         await CompanyService().completeOnboarding('IT Box');
         if (!mounted) {
           return;
         }
-        showSnack(context, 'Backup restored successfully!');
+        showSnack(context, 'Backup restored');
         widget.onDone();
       }
     } catch (e) {
@@ -133,7 +127,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
     return Scaffold(
       appBar: _step == 1
-          ? FintechAppBar(
+          ? TechnicalAppBar(
               title: 'Workspace Setup',
               leading: IconButton(
                 icon: const Icon(Icons.arrow_back_rounded),
@@ -153,17 +147,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   width: 92,
                   height: 92,
                   fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Icon(
+                  errorBuilder: (_, __, ___) => Icon(
                     Icons.inventory_2_outlined,
                     size: 64,
-                    color: AppColors.primary,
+                    color: TechnicalPalette.of(context).textPrimary,
                   ),
                 ),
                 const SizedBox(height: 24),
                 Text(
                   'IT Box',
                   style: theme.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     letterSpacing: -0.5,
                   ),
                   textAlign: TextAlign.center,
@@ -186,13 +180,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       color: AppColors.cardSurface(context),
                       borderRadius: BorderRadius.circular(22),
                       border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
+                      
                     ),
                     padding: const EdgeInsets.all(20),
                     child: Column(
@@ -203,12 +191,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           child: ElevatedButton.icon(
                             onPressed: _saving ? null : () => setState(() => _step = 1),
                             icon: const Icon(Icons.rocket_launch_rounded, size: 20),
-                            label: const Text('Setup New Workspace', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary,
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                            ),
+                            label: const Text('Setup New Workspace', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 15)),
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -220,7 +203,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             icon: _saving
                                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                                 : const Icon(Icons.settings_backup_restore_rounded, size: 20),
-                            label: const Text('Restore Backup (.json)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                            label: const Text('Restore Backup (.json)', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 15)),
                             style: OutlinedButton.styleFrom(
                               side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5)),
                             ),
@@ -233,7 +216,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.shield_outlined, size: 14, color: Color(0xFF10B981)),
+                      Icon(Icons.shield_outlined, size: 14, color: TechnicalPalette.of(context).positive),
                       const SizedBox(width: 6),
                       Text(
                         '100% Offline • Zero Analytics • Zero Cloud',
@@ -246,7 +229,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ],
                   ),
                 ] else ...[
-                  FintechGroupedCard(
+                  TechnicalSectionCard(
                     title: 'Workspace Identity',
                     icon: Icons.corporate_fare_rounded,
                     children: [
@@ -270,14 +253,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         child: ElevatedButton.icon(
                           onPressed: _saving ? null : _done,
                           icon: _saving
-                              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                              ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: TechnicalPalette.of(context).primaryOnFill))
                               : const Icon(Icons.arrow_forward_rounded, size: 20),
-                          label: const Text('Launch IT Box', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                          ),
+                          label: const Text('Launch IT Box', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 15)),
                         ),
                       ),
                     ],

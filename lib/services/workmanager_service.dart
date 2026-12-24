@@ -51,7 +51,7 @@ class WorkmanagerService {
       return;
     }
     try {
-      await Workmanager().initialize(callbackDispatcher, isInDebugMode: false);
+      await Workmanager().initialize(callbackDispatcher);
       _initialized = true;
     } catch (e) {
       debugPrint('Workmanager initialization warning: $e');

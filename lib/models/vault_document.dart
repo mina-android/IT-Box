@@ -1,5 +1,5 @@
 // lib/models/vault_document.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class VaultDocument {
   final int? id;
@@ -52,20 +52,8 @@ class VaultDocument {
   }
 
   static Color colorForCategory(String category) {
-    switch (category) {
-      case 'Contract':
-        return const Color(0xFF6366F1);
-      case 'Invoice':
-        return const Color(0xFF10B981);
-      case 'Warranty':
-        return const Color(0xFFF59E0B);
-      case 'Signed Custody':
-        return const Color(0xFF0EA5E9);
-      case 'ID/Compliance':
-        return const Color(0xFFEC4899);
-      default:
-        return const Color(0xFF64748B);
-    }
+    // Unified monochrome neutral palette — category differentiation uses icons & labels.
+    return const Color(0xFF85858B);
   }
 
   static IconData iconForCategory(String category) {

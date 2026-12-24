@@ -1,11 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../database/database_helper.dart';
 import '../../models/network_device.dart';
 import '../../widgets/common_widgets.dart';
 
 class NetworkDeviceFormScreen extends StatefulWidget {
   final NetworkDevice? device;
-  const NetworkDeviceFormScreen({super.key, this.device});
+  final String? initialCode;
+  const NetworkDeviceFormScreen({super.key, this.device, this.initialCode});
   @override
   State<NetworkDeviceFormScreen> createState() => _NetworkDeviceFormScreenState();
 }
@@ -18,8 +19,8 @@ class _NetworkDeviceFormScreenState extends State<NetworkDeviceFormScreen> {
   bool _showWifiPass = false;
   bool _showAdminPass = false;
 
-  late final _num =
-      TextEditingController(text: widget.device?.deviceNumber ?? '');
+  late final _num = TextEditingController(
+      text: widget.device?.deviceNumber ?? widget.initialCode ?? '');
   late final _model = TextEditingController(text: widget.device?.model ?? '');
   late final _phone =
       TextEditingController(text: widget.device?.phoneNumber ?? '');
@@ -95,7 +96,7 @@ class _NetworkDeviceFormScreenState extends State<NetworkDeviceFormScreen> {
       if (!mounted) {
         return;
       }
-      showSnack(context, 'Device saved successfully!');
+      showSnack(context, 'Device saved');
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) {
@@ -137,7 +138,7 @@ class _NetworkDeviceFormScreenState extends State<NetworkDeviceFormScreen> {
     final isNew = widget.device == null;
 
     return Scaffold(
-      appBar: FintechAppBar(
+      appBar: TechnicalAppBar(
         title: isNew ? 'Add Network Device' : 'Edit Network Device',
       ),
       body: GestureDetector(
@@ -152,8 +153,8 @@ class _NetworkDeviceFormScreenState extends State<NetworkDeviceFormScreen> {
                   ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 40),
               children: [
-                const SectionLabel('DEVICE IDENTITY'),
-                FintechGroupedCard(
+                const SectionLabel('Device identity'),
+                TechnicalSectionCard(
                   children: [
                     _buildField(
                       controller: _num,
@@ -170,8 +171,8 @@ class _NetworkDeviceFormScreenState extends State<NetworkDeviceFormScreen> {
                   ],
                 ),
 
-                const SectionLabel('CARRIER & LOCATION'),
-                FintechGroupedCard(
+                const SectionLabel('Carrier & location'),
+                TechnicalSectionCard(
                   children: [
                     _buildField(
                       controller: _phone,
@@ -197,8 +198,8 @@ class _NetworkDeviceFormScreenState extends State<NetworkDeviceFormScreen> {
                   ],
                 ),
 
-                const SectionLabel('WIFI & PASSWORDS'),
-                FintechGroupedCard(
+                const SectionLabel('Wifi & passwords'),
+                TechnicalSectionCard(
                   children: [
                     _buildField(
                       controller: _wifi,
@@ -253,29 +254,23 @@ class _NetworkDeviceFormScreenState extends State<NetworkDeviceFormScreen> {
                 const SizedBox(height: 16),
                 SizedBox(
                   height: 52,
-                  child: FilledButton.icon(
+                  child: ElevatedButton.icon(
                     onPressed: _saving ? null : _save,
                     icon: _saving
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 20,
                             height: 20,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Colors.white,
+                              color: Theme.of(context).colorScheme.onPrimary,
                             ),
                           )
                         : const Icon(Icons.check_circle_outline_rounded, size: 20),
                     label: Text(
                       isNew ? 'Save Router' : 'Update Router',
                       style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.2,
-                      ),
-                    ),
-                    style: FilledButton.styleFrom(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ),

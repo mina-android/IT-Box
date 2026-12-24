@@ -1,8 +1,8 @@
 // lib/services/auto_backup_service.dart
-import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show Color;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:intl/intl.dart';
 import 'package:itbox_saf/itbox_saf.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
@@ -79,9 +79,18 @@ class AutoBackupState {
   }
 }
 
+/// Hardened Expensy-aligned auto-backup engine with per-organization isolation.
 class AutoBackupService {
   static const String taskKey = 'com.ma.itbox.autoBackupTask';
   static const String channelId = 'itbox_backup';
+
+  /// Cross-process stale lock timeout (2 minutes).
+  static const int staleLockMs = 120000;
+
+  /// Upper bound on scheduled delay before forcing a reschedule (handles backward clock jumps).
+  static const int maxScheduleHorizonMs = 25 * 60 * 60 * 1000;
+
+  static final Map<String, Future<AutoBackupResult>> _inFlightRuns = {};
 
   static String _k(String base, String orgId) {
     if (orgId.isEmpty || orgId == 'default') {
@@ -94,7 +103,7 @@ class AutoBackupService {
 
   static String _orgPrefix(String orgId) {
     final clean = orgId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
-    return 'itbox_auto_${clean.isEmpty ? 'default' : clean}_';
+    return 'itbox_auto_${clean.isEmpty ? 'default' : clean}';
   }
 
   /// Computes next 02:00 local time.
@@ -103,6 +112,68 @@ class AutoBackupService {
     return today.isAfter(now)
         ? today
         : DateTime(now.year, now.month, now.day + 1, hour);
+  }
+
+  /// Returns true when a cross-process lock is genuinely active.
+  @visibleForTesting
+  static bool isLockActive({
+    required int runningSinceMs,
+    required int storedPid,
+    required int currentPid,
+    required int nowMs,
+    required bool hasInFlightRun,
+  }) {
+    if (runningSinceMs <= 0) {
+      return false;
+    }
+    if (runningSinceMs > nowMs) {
+      return false;
+    }
+    if (storedPid != 0 && storedPid == currentPid && !hasInFlightRun) {
+      return false;
+    }
+    return (nowMs - runningSinceMs) < staleLockMs;
+  }
+
+  /// Returns true when a backup has already succeeded for today's 2:00 AM cycle.
+  @visibleForTesting
+  static bool alreadySucceededForCycle({
+    required int lastSuccessMs,
+    required DateTime now,
+    int hour = 2,
+  }) {
+    if (lastSuccessMs <= 0) {
+      return false;
+    }
+    final nowMs = now.millisecondsSinceEpoch;
+    if (lastSuccessMs > nowMs) {
+      return false;
+    }
+    final todayCycle = DateTime(now.year, now.month, now.day, hour);
+    final cycleStart = now.isBefore(todayCycle)
+        ? DateTime(now.year, now.month, now.day - 1, hour)
+        : todayCycle;
+    return lastSuccessMs >= cycleStart.millisecondsSinceEpoch;
+  }
+
+  /// Returns true when stored schedule metadata should be refreshed.
+  @visibleForTesting
+  static bool needsReschedule({
+    required int storedNextMs,
+    required int storedTzOffsetMin,
+    required DateTime now,
+  }) {
+    final nowMs = now.millisecondsSinceEpoch;
+    if (storedNextMs <= nowMs) {
+      return true;
+    }
+    if (storedTzOffsetMin != now.timeZoneOffset.inMinutes) {
+      return true;
+    }
+    if ((storedNextMs - nowMs) > maxScheduleHorizonMs) {
+      return true;
+    }
+    return false;
   }
 
   static Future<AutoBackupState> loadState({String? orgId}) async {
@@ -167,6 +238,8 @@ class AutoBackupService {
       try {
         await Workmanager().cancelByUniqueName(uniqueName);
       } catch (_) {}
+      await prefs.remove(_k('itbox_ab_next_run_ms', orgId));
+      await prefs.remove(_k('itbox_ab_next_run_tz_offset_min', orgId));
       return;
     }
 
@@ -176,8 +249,11 @@ class AutoBackupService {
     final currentTzOffset = now.timeZoneOffset.inMinutes;
 
     if (!force &&
-        storedNextMs > now.millisecondsSinceEpoch &&
-        storedTzOffset == currentTzOffset) {
+        !needsReschedule(
+          storedNextMs: storedNextMs,
+          storedTzOffsetMin: storedTzOffset,
+          now: now,
+        )) {
       return;
     }
 
@@ -192,7 +268,7 @@ class AutoBackupService {
         existingWorkPolicy: ExistingWorkPolicy.replace,
         inputData: {'orgId': orgId},
         constraints: Constraints(
-          networkType: NetworkType.not_required,
+          networkType: NetworkType.notRequired,
           requiresBatteryNotLow: false,
           requiresStorageNotLow: true,
         ),
@@ -206,33 +282,60 @@ class AutoBackupService {
     }
   }
 
-  static Future<AutoBackupResult> runNow(BackupTrigger trigger, {String? targetOrgId}) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.reload();
+  static Future<AutoBackupResult> runNow(BackupTrigger trigger, {String? targetOrgId}) {
     final orgId = (targetOrgId != null && targetOrgId.isNotEmpty)
         ? targetOrgId
         : CompanyService().activeOrganizationId;
+
+    final existing = _inFlightRuns[orgId];
+    if (existing != null) {
+      return existing;
+    }
+
+    final future = _executeRun(trigger, orgId);
+    _inFlightRuns[orgId] = future;
+    future.whenComplete(() {
+      if (identical(_inFlightRuns[orgId], future)) {
+        _inFlightRuns.remove(orgId);
+      }
+    });
+    return future;
+  }
+
+  static Future<AutoBackupResult> _executeRun(BackupTrigger trigger, String orgId) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
 
     final enabled = prefs.getBool(_k('itbox_ab_enabled', orgId)) ?? false;
     if (!enabled && trigger != BackupTrigger.manual) {
       return const AutoBackupResult(success: false, skipped: true, error: 'disabled');
     }
 
-    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final now = DateTime.now();
+    final nowMs = now.millisecondsSinceEpoch;
     final lockKey = _k('itbox_ab_running_since_ms', orgId);
+    final pidKey = _k('itbox_ab_running_pid', orgId);
     final runningSince = prefs.getInt(lockKey) ?? 0;
-    if (runningSince > 0 && (nowMs - runningSince) < 600000) {
+    final storedPid = prefs.getInt(pidKey) ?? 0;
+
+    if (isLockActive(
+      runningSinceMs: runningSince,
+      storedPid: storedPid,
+      currentPid: pid,
+      nowMs: nowMs,
+      hasInFlightRun: false,
+    )) {
       return const AutoBackupResult(success: false, skipped: true, error: 'already_running');
     }
+
     await prefs.setInt(lockKey, nowMs);
+    await prefs.setInt(pidKey, pid);
     await prefs.setInt(_k('itbox_ab_last_attempt_ms', orgId), nowMs);
 
     try {
       final lastSuccessMs = prefs.getInt(_k('itbox_ab_last_success_ms', orgId)) ?? 0;
       if (trigger != BackupTrigger.manual &&
-          lastSuccessMs > 0 &&
-          (nowMs - lastSuccessMs) < 72000000) {
-        await prefs.remove(lockKey);
+          alreadySucceededForCycle(lastSuccessMs: lastSuccessMs, now: now)) {
         return const AutoBackupResult(success: true, skipped: true, error: 'recently_completed');
       }
 
@@ -258,28 +361,27 @@ class AutoBackupService {
         }
       }
 
-      final jsonStr = await DatabaseHelper().exportJson(
-        passphrase: password,
-        includeVaultBinaries: true,
-        organizationId: orgId,
-      );
-
-      final dateStr = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
-      final ext = encrypted ? 'itbox.enc' : 'json';
       final prefix = _orgPrefix(orgId);
-      final fileName = '$prefix$dateStr.$ext';
-      final mime = encrypted ? 'application/octet-stream' : 'application/json';
-      final bytes = Uint8List.fromList(utf8.encode(jsonStr));
+      final artifact = await DatabaseHelper().exportBackupArtifact(
+        password: password,
+        namePrefix: prefix,
+        organizationId: orgId,
+        includeAttachments: true,
+        now: now,
+      );
 
       final writeResult = await ItboxSaf.writeFile(
         treeUri: treeUri,
-        name: fileName,
-        mime: mime,
-        bytes: bytes,
+        name: artifact.fileName,
+        mime: artifact.mimeType,
+        bytes: artifact.bytes,
       );
 
+      // Retention pruning (exclude temporary .part files)
       final retention = prefs.getInt(_k('itbox_ab_retention', orgId)) ?? 7;
-      final files = await ItboxSaf.listFiles(treeUri: treeUri, prefix: prefix);
+      final files = (await ItboxSaf.listFiles(treeUri: treeUri, prefix: '${prefix}_'))
+          .where((f) => !f.name.endsWith('.part'))
+          .toList();
       files.sort((a, b) => b.name.compareTo(a.name));
       if (files.length > retention) {
         for (final file in files.sublist(retention)) {
@@ -290,13 +392,13 @@ class AutoBackupService {
       }
 
       await prefs.setInt(_k('itbox_ab_last_success_ms', orgId), DateTime.now().millisecondsSinceEpoch);
-      await prefs.setString(_k('itbox_ab_last_file', orgId), fileName);
+      await prefs.setString(_k('itbox_ab_last_file', orgId), artifact.fileName);
       await prefs.setInt(_k('itbox_ab_last_size', orgId), writeResult.size);
       await prefs.remove(_k('itbox_ab_last_error', orgId));
 
       return AutoBackupResult(
         success: true,
-        fileName: fileName,
+        fileName: artifact.fileName,
         size: writeResult.size,
       );
     } catch (e, stack) {
@@ -305,6 +407,7 @@ class AutoBackupService {
       return AutoBackupResult(success: false, error: e.toString());
     } finally {
       await prefs.remove(lockKey);
+      await prefs.remove(pidKey);
       if (trigger == BackupTrigger.scheduled) {
         await scheduleNext(force: true);
       }
@@ -325,8 +428,8 @@ class AutoBackupService {
 
     if (now.isAfter(today2am)) {
       final lastSuccessMs = prefs.getInt(_k('itbox_ab_last_success_ms', orgId)) ?? 0;
-      if (lastSuccessMs < today2am.millisecondsSinceEpoch) {
-        runNow(BackupTrigger.catchUp);
+      if (!alreadySucceededForCycle(lastSuccessMs: lastSuccessMs, now: now)) {
+        runNow(BackupTrigger.catchUp, targetOrgId: orgId);
       }
     }
 
@@ -348,7 +451,7 @@ class AutoBackupService {
   static Future<void> _showFailureNotification(String error) async {
     try {
       final plugin = FlutterLocalNotificationsPlugin();
-      const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const androidSettings = AndroidInitializationSettings('ic_stat_mono');
       await plugin.initialize(
         settings: const InitializationSettings(android: androidSettings),
       );
@@ -358,10 +461,12 @@ class AutoBackupService {
         channelDescription: 'Notifications for automated backup status and error alerts',
         importance: Importance.high,
         priority: Priority.high,
+        icon: 'ic_stat_mono',
+        color: Color(0xFF141415),
       );
       await plugin.show(
         id: 99201,
-        title: 'IT Box Auto-Backup Failed',
+        title: 'Auto-backup failed',
         body: 'Scheduled backup could not complete: $error',
         notificationDetails: const NotificationDetails(android: androidDetails),
       );

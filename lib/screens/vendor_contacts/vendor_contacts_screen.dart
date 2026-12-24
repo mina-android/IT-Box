@@ -1,13 +1,10 @@
 // lib/screens/vendor_contacts/vendor_contacts_screen.dart
-import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../database/database_helper.dart';
 import '../../models/vendor_contact.dart';
-import '../../widgets/common_widgets.dart';
-import '../../widgets/selection_bottom_bar.dart';
-import '../../theme/app_theme.dart';
 import '../../utils/haptics.dart';
+import '../../widgets/common_widgets.dart';
 import 'vendor_contact_form_screen.dart';
 
 class VendorContactsScreen extends StatefulWidget {
@@ -27,7 +24,6 @@ class _VendorContactsScreenState extends State<VendorContactsScreen> {
   List<VendorContact> _filtered = [];
   String _selectedType = 'All';
   bool _loading = true;
-  bool _showSearch = false;
   bool _handledInitial = false;
   final Set<int> _selectedIds = <int>{};
   bool get _isSelectionMode => _selectedIds.isNotEmpty;
@@ -46,6 +42,12 @@ class _VendorContactsScreenState extends State<VendorContactsScreen> {
   @override
   void initState() {
     super.initState();
+    final cached = _db.cachedVendorContacts;
+    if (cached != null) {
+      _all = cached;
+      _filtered = List.from(cached);
+      _loading = false;
+    }
     _tablesListenable = _db.tables(['vendor_contacts']);
     _tablesListenable.addListener(_onTablesChanged);
     _searchCtrl.addListener(_applyFilters);
@@ -60,24 +62,29 @@ class _VendorContactsScreenState extends State<VendorContactsScreen> {
   }
 
   void _onTablesChanged() {
-    if (mounted) _load();
+    if (mounted) {
+      _load();
+    }
   }
 
   Future<void> _load() async {
     final list = await _db.getVendorContacts();
-    if (!mounted) return;
+    if (!mounted) {
+      return;
+    }
     setState(() {
       _all = list;
       _loading = false;
       _applyFilters();
     });
     if (!_handledInitial && widget.initialItemId != null) {
-      final match = list.where((c) => c.id == widget.initialItemId).firstOrNull;
+      final match =
+          list.where((c) => c.id == widget.initialItemId).firstOrNull;
       if (match != null) {
         _handledInitial = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
-            _openForm(match);
+            _showDetail(match);
           }
         });
       }
@@ -88,9 +95,14 @@ class _VendorContactsScreenState extends State<VendorContactsScreen> {
     final query = _searchCtrl.text.trim().toLowerCase();
     setState(() {
       _filtered = _all.where((c) {
-        final matchesType = _selectedType == 'All' || c.contactType == _selectedType;
-        if (!matchesType) return false;
-        if (query.isEmpty) return true;
+        final matchesType =
+            _selectedType == 'All' || c.contactType == _selectedType;
+        if (!matchesType) {
+          return false;
+        }
+        if (query.isEmpty) {
+          return true;
+        }
         return c.name.toLowerCase().contains(query) ||
             c.company.toLowerCase().contains(query) ||
             c.role.toLowerCase().contains(query) ||
@@ -119,12 +131,15 @@ class _VendorContactsScreenState extends State<VendorContactsScreen> {
       title: 'Delete Contacts',
       message: 'Are you sure you want to delete $count contact(s)?',
     );
-    if (!confirmed || !mounted) return;
-
+    if (!confirmed || !mounted) {
+      return;
+    }
     for (final id in _selectedIds) {
       await _db.deleteVendorContact(id);
     }
-    if (!mounted) return;
+    if (!mounted) {
+      return;
+    }
     setState(() => _selectedIds.clear());
     showSnack(context, '$count contact(s) deleted');
     _load();
@@ -153,68 +168,126 @@ class _VendorContactsScreenState extends State<VendorContactsScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Scaffold(
-      appBar: FintechAppBar(
-        title: 'Vendor & Runbook Contacts',
-        subtitle: '${_all.length} saved support contacts',
-        actions: [
-          FintechCircleButton(
-            icon: _showSearch ? Icons.search_off_rounded : Icons.search_rounded,
-            tooltip: 'Search',
+  void _showDetail(VendorContact c) {
+    final subtitle = [c.company, c.role].where((s) => s.isNotEmpty).join(' · ');
+    showTechnicalInspectorSheet(
+      context: context,
+      tag: c.contactType,
+      title: c.name,
+      subtitle: subtitle.isNotEmpty ? subtitle : null,
+      statusLabel: c.slaTier.isNotEmpty ? 'SLA: ${c.slaTier}' : null,
+      rows: [
+        TechnicalSpecRow(label: 'Company', value: c.company),
+        TechnicalSpecRow(label: 'Role', value: c.role),
+        TechnicalSpecRow(label: 'SLA Tier', value: c.slaTier),
+        TechnicalSpecRow(label: 'Account / CID', value: c.accountNumber, monospace: true, copyable: true),
+        TechnicalSpecRow(label: 'Phone', value: c.phoneNumber, monospace: true, copyable: true),
+        TechnicalSpecRow(label: 'Email', value: c.email, monospace: true, copyable: true),
+        TechnicalSpecRow(label: 'Portal URL', value: c.portalUrl, monospace: true, copyable: true),
+        TechnicalSpecRow(label: 'Notes', value: c.notes),
+      ],
+      actions: [
+        if (c.phoneNumber.isNotEmpty)
+          TechnicalInspectorAction(
+            label: 'Call',
+            icon: Icons.phone_outlined,
+            isPrimary: true,
             onPressed: () {
-              setState(() {
-                _showSearch = !_showSearch;
-                if (!_showSearch) {
-                  _searchCtrl.clear();
-                }
-              });
+              Navigator.pop(context);
+              launchUrl(Uri(scheme: 'tel', path: c.phoneNumber));
             },
           ),
-        ],
+        if (c.email.isNotEmpty)
+          TechnicalInspectorAction(
+            label: 'Email',
+            icon: Icons.email_outlined,
+            onPressed: () {
+              Navigator.pop(context);
+              launchUrl(Uri(scheme: 'mailto', path: c.email));
+            },
+          ),
+        if (c.portalUrl.isNotEmpty)
+          TechnicalInspectorAction(
+            label: 'Portal',
+            icon: Icons.open_in_new_rounded,
+            onPressed: () {
+              Navigator.pop(context);
+              _launchUrlStr(c.portalUrl);
+            },
+          ),
+        TechnicalInspectorAction(
+          label: 'Edit',
+          icon: Icons.edit_outlined,
+          isPrimary: c.phoneNumber.isEmpty,
+          onPressed: () {
+            Navigator.pop(context);
+            _openForm(c);
+          },
+        ),
+        TechnicalInspectorAction(
+          label: 'Delete',
+          icon: Icons.delete_outline_rounded,
+          isDestructive: true,
+          onPressed: () async {
+            Navigator.pop(context);
+            final ok = await showConfirmDialog(
+              context,
+              title: 'Delete Contact',
+              message: 'Delete "${c.name}" from runbook contacts?',
+            );
+            if (ok && c.id != null) {
+              await _db.deleteVendorContact(c.id!);
+              if (mounted) {
+                showSnack(context, 'Contact deleted');
+                _load();
+              }
+            }
+          },
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: TechnicalAppBar(
+        title: 'Vendor runbook',
+        subtitle: '${_all.length} saved support contacts',
       ),
       floatingActionButton: _isSelectionMode
           ? null
           : SmoothExitFab(
-              child: FintechFab(
+              child: TechnicalFab(
                 onPressed: () => _openForm(),
-                color: AppColors.vendorColor,
-                tooltip: 'Add Contact',
-                icon: Icons.person_add_rounded,
+                tooltip: 'Add contact',
+                icon: Icons.person_add_outlined,
               ),
             ),
-      bottomNavigationBar: _isSelectionMode
-          ? SelectionBottomBar(
-              selectedCount: _selectedIds.length,
-              totalCount: _filtered.length,
-              onSelectAll: () {
-                setState(() {
-                  _selectedIds.addAll(_filtered.where((c) => c.id != null).map((c) => c.id!));
-                });
-              },
-              onDeselectAll: () => setState(() => _selectedIds.clear()),
-              onClose: () => setState(() => _selectedIds.clear()),
-              onDelete: _bulkDelete,
-            )
-          : null,
       body: Column(
         children: [
-          if (_showSearch)
-            SearchBar2(
-              hint: 'Search vendor, ISP, company, CID…',
-              controller: _searchCtrl,
-            ),
-          FintechFilterBar(
+          TechnicalSearchSelectionBar(
+            controller: _searchCtrl,
+            hint: 'Search vendor, ISP, company, CID...',
+            selectionActive: _isSelectionMode,
+            selectedCount: _selectedIds.length,
+            totalCount: _filtered.length,
+            onClearSelection: () => setState(() => _selectedIds.clear()),
+            onDeleteSelected: _bulkDelete,
+            onSelectAll: () {
+              setState(() {
+                _selectedIds.addAll(
+                  _filtered.where((c) => c.id != null).map((c) => c.id!),
+                );
+              });
+            },
+            onDeselectAll: () => setState(() => _selectedIds.clear()),
+          ),
+          TechnicalFilterBar(
             children: _filterTypes.map((type) {
-              return FintechFilterPill(
+              return TechnicalFilterPill(
                 label: type,
                 selected: _selectedType == type,
-                color: AppColors.vendorColor,
                 onTap: () {
                   setState(() {
                     _selectedType = type;
@@ -224,199 +297,51 @@ class _VendorContactsScreenState extends State<VendorContactsScreen> {
               );
             }).toList(),
           ),
-          const SizedBox(height: 8),
           Expanded(
             child: _loading
                 ? const ShimmerListLoader()
                 : _filtered.isEmpty
                     ? EmptyState(
                         icon: Icons.contact_phone_outlined,
-                        title: _all.isEmpty ? 'No Runbook Contacts' : 'No Matching Contacts',
+                        title: _all.isEmpty
+                            ? 'No runbook contacts'
+                            : 'No matching contacts',
                         subtitle: _all.isEmpty
-                            ? 'Tap + to add ISP, hardware, or software vendor contacts.'
-                            : 'No contacts match your current search or filter.',
+                            ? 'Tap + to add ISP, hardware, or software vendor contacts'
+                            : 'No contacts match your current search or filter',
                       )
-                    : ListView.builder(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    : GridView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 92),
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 8,
+                          mainAxisSpacing: 8,
+                          childAspectRatio: 1.06,
+                        ),
                         itemCount: _filtered.length,
                         itemBuilder: (ctx, i) {
                           final c = _filtered[i];
                           final isSelected = _selectedIds.contains(c.id);
-
-                          return InkWell(
-                            borderRadius: BorderRadius.circular(16),
-                            onTap: () {
-                              if (_isSelectionMode) {
-                                _toggleSelection(c.id!);
-                              } else {
-                                _openForm(c);
-                              }
-                            },
-                            onLongPress: () {
-                              _toggleSelection(c.id!);
-                            },
-                            child: Container(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? AppColors.vendorColor.withValues(alpha: 0.12)
-                                    : AppColors.cardSurface(context),
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                  color: isSelected
-                                      ? AppColors.vendorColor
-                                      : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
-                                ),
-                              ),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  if (_isSelectionMode)
-                                    Padding(
-                                      padding: const EdgeInsets.only(right: 12, top: 2),
-                                      child: Checkbox(
-                                        value: isSelected,
-                                        onChanged: (_) => _toggleSelection(c.id!),
-                                      ),
-                                    )
-                                  else
-                                    Container(
-                                      width: 44,
-                                      height: 44,
-                                      margin: const EdgeInsets.only(right: 12),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.vendorColor.withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: const Icon(
-                                        Icons.business_rounded,
-                                        color: AppColors.vendorColor,
-                                        size: 22,
-                                      ),
-                                    ),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Expanded(
-                                              child: Text(
-                                                c.name,
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.w700,
-                                                  fontSize: 15,
-                                                ),
-                                              ),
-                                            ),
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(
-                                                horizontal: 8,
-                                                vertical: 3,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: AppColors.vendorColor
-                                                    .withValues(alpha: isDark ? 0.2 : 0.1),
-                                                borderRadius: BorderRadius.circular(6),
-                                              ),
-                                              child: Text(
-                                                c.contactType,
-                                                style: const TextStyle(
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: AppColors.vendorColor,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        if (c.company.isNotEmpty || c.role.isNotEmpty) ...[
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            [c.company, c.role]
-                                                .where((s) => s.isNotEmpty)
-                                                .join(' • '),
-                                            style: TextStyle(
-                                              fontSize: 13,
-                                              color: cs.onSurface.withValues(alpha: 0.7),
-                                            ),
-                                          ),
-                                        ],
-                                        if (c.slaTier.isNotEmpty) ...[
-                                          const SizedBox(height: 4),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFF10B981).withValues(alpha: 0.14),
-                                              borderRadius: BorderRadius.circular(8),
-                                            ),
-                                            child: Text(
-                                              'SLA: ${c.slaTier}',
-                                              style: const TextStyle(
-                                                fontSize: 10.5,
-                                                fontWeight: FontWeight.w700,
-                                                color: Color(0xFF10B981),
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                        if (c.accountNumber.isNotEmpty) ...[
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            'CID / Acc: ${c.accountNumber}',
-                                            style: credentialFont(
-                                              fontSize: 12,
-                                              color: cs.onSurface.withValues(alpha: 0.6),
-                                            ),
-                                          ),
-                                        ],
-                                        const SizedBox(height: 8),
-                                        Wrap(
-                                          spacing: 8,
-                                          runSpacing: 6,
-                                          children: [
-                                            if (c.phoneNumber.isNotEmpty)
-                                              FintechFilterPill(
-                                                icon: Icons.phone_rounded,
-                                                label: c.phoneNumber,
-                                                color: AppColors.vendorColor,
-                                                onTap: () => launchUrl(Uri(scheme: 'tel', path: c.phoneNumber)),
-                                              ),
-                                            if (c.email.isNotEmpty)
-                                              FintechFilterPill(
-                                                icon: Icons.email_rounded,
-                                                label: c.email,
-                                                color: AppColors.vendorColor,
-                                                onTap: () => launchUrl(Uri(scheme: 'mailto', path: c.email)),
-                                              ),
-                                            if (c.portalUrl.isNotEmpty)
-                                              FintechFilterPill(
-                                                icon: Icons.open_in_new_rounded,
-                                                label: 'Portal',
-                                                color: AppColors.vendorColor,
-                                                onTap: () => _launchUrlStr(c.portalUrl),
-                                              ),
-                                          ],
-                                        ),
-                                        if (c.notes.isNotEmpty) ...[
-                                          const SizedBox(height: 8),
-                                          Text(
-                                            c.notes,
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontStyle: FontStyle.italic,
-                                              color: cs.onSurface.withValues(alpha: 0.55),
-                                            ),
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
+                          return SlideInAndFade(
+                            index: i,
+                            child: TechnicalGridCard(
+                              tag: c.contactType,
+                              title: c.name,
+                              spec: c.phoneNumber.isNotEmpty
+                                  ? c.phoneNumber
+                                  : c.accountNumber,
+                              footer: c.company.isNotEmpty
+                                  ? c.company
+                                  : (c.slaTier.isNotEmpty
+                                      ? 'SLA ${c.slaTier}'
+                                      : c.role),
+                              selected: isSelected,
+                              selectionMode: _isSelectionMode,
+                              onTap: _isSelectionMode
+                                  ? () => _toggleSelection(c.id!)
+                                  : () => _showDetail(c),
+                              onLongPress: () => _toggleSelection(c.id!),
                             ),
                           );
                         },

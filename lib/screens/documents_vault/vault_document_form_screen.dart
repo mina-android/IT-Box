@@ -1,7 +1,7 @@
 // lib/screens/documents_vault/vault_document_form_screen.dart
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
 import 'package:path/path.dart' as p;
 import '../../database/database_helper.dart';
@@ -247,7 +247,7 @@ class _VaultDocumentFormScreenState extends State<VaultDocumentFormScreen> {
     final sizeBytes = hasFile ? File(_filePath).lengthSync() : 0;
 
     return Scaffold(
-      appBar: FintechAppBar(
+      appBar: TechnicalAppBar(
         title: widget.existing == null ? 'Save Vault Document' : 'Edit Vault Document',
         subtitle: 'Classify and store offline',
       ),
@@ -296,7 +296,7 @@ class _VaultDocumentFormScreenState extends State<VaultDocumentFormScreen> {
                               hasFile ? p.basename(_filePath) : 'No file selected',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                              style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13.5),
                             ),
                             const SizedBox(height: 3),
                             Text(
@@ -338,7 +338,7 @@ class _VaultDocumentFormScreenState extends State<VaultDocumentFormScreen> {
             ),
             const SizedBox(height: 20),
 
-            const SectionLabel('DOCUMENT DETAILS'),
+            const SectionLabel('Document details'),
             AppTextField(
               controller: _titleCtrl,
               decoration: const InputDecoration(
@@ -348,7 +348,7 @@ class _VaultDocumentFormScreenState extends State<VaultDocumentFormScreen> {
               validator: (v) => (v == null || v.trim().isEmpty) ? 'Title is required' : null,
             ),
             const SizedBox(height: 12),
-            FintechDropdown<String>(
+            TechnicalDropdown<String>(
               value: _category,
               labelText: 'Category *',
               prefixIcon: const Icon(Icons.category_outlined),
@@ -366,7 +366,7 @@ class _VaultDocumentFormScreenState extends State<VaultDocumentFormScreen> {
             const SectionLabel('LINKED EMPLOYEE & ASSET (OPTIONAL)'),
             InkWell(
               onTap: () async {
-                final picked = await showFintechEmployeePicker(
+                final picked = await showTechnicalEmployeePicker(
                   context: context,
                   employees: _employees,
                   selectedEmployeeName: _linkedEmployeeName,
@@ -394,7 +394,7 @@ class _VaultDocumentFormScreenState extends State<VaultDocumentFormScreen> {
                       : 'None (Unlinked) — Tap to search',
                   style: TextStyle(
                     fontWeight: _linkedEmployeeName.isNotEmpty
-                        ? FontWeight.w700
+                        ? FontWeight.w500
                         : FontWeight.normal,
                     color: _linkedEmployeeName.isNotEmpty
                         ? Theme.of(context).colorScheme.onSurface
@@ -411,7 +411,7 @@ class _VaultDocumentFormScreenState extends State<VaultDocumentFormScreen> {
               children: [
                 Expanded(
                   flex: 2,
-                  child: FintechDropdown<String>(
+                  child: TechnicalDropdown<String>(
                     value: _linkedAssetType,
                     labelText: 'Asset Type',
                     items: _assetTypes
@@ -452,10 +452,13 @@ class _VaultDocumentFormScreenState extends State<VaultDocumentFormScreen> {
               child: ElevatedButton.icon(
                 onPressed: _saving ? null : _save,
                 icon: _saving
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Theme.of(context).colorScheme.onPrimary,
+                        ),
                       )
                     : const Icon(Icons.save_rounded),
                 label: Text(_saving ? 'Saving...' : 'Save to Vault'),

@@ -253,7 +253,7 @@ void main() {
         TextCellValue('Notes'),
       ]);
       vSheet.appendRow([
-        IntCellValue(1),
+        const IntCellValue(1),
         TextCellValue('Vendor'),
         TextCellValue('Dell ProSupport'),
         TextCellValue('Dell'),
@@ -279,7 +279,7 @@ void main() {
         TextCellValue('Notes'),
       ]);
       wSheet.appendRow([
-        IntCellValue(1),
+        const IntCellValue(1),
         TextCellValue('Corp-Secure'),
         TextCellValue('WifiSecret!23'),
         TextCellValue(''),
@@ -298,7 +298,7 @@ void main() {
         TextCellValue('Password'),
       ]);
       aSheet.appendRow([
-        IntCellValue(1),
+        const IntCellValue(1),
         TextCellValue('Cloudflare'),
         TextCellValue('it@company.com'),
         TextCellValue('CfPassword!99'),
@@ -319,7 +319,7 @@ void main() {
         TextCellValue('Notes'),
       ]);
       iSheet.appendRow([
-        IntCellValue(1),
+        const IntCellValue(1),
         TextCellValue('10.0.10.50'),
         TextCellValue('255.255.255.0'),
         TextCellValue('10.0.10.1'),

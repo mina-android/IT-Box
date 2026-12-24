@@ -1,12 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../database/database_helper.dart';
 import '../../models/printer.dart';
 import '../../widgets/common_widgets.dart';
-import '../../theme/app_theme.dart';
 
 class PrinterFormScreen extends StatefulWidget {
   final Printer? printer;
-  const PrinterFormScreen({super.key, this.printer});
+  final String? initialCode;
+  const PrinterFormScreen({super.key, this.printer, this.initialCode});
   @override
   State<PrinterFormScreen> createState() => _PrinterFormScreenState();
 }
@@ -18,8 +18,8 @@ class _PrinterFormScreenState extends State<PrinterFormScreen> {
   bool _saving = false;
   late String _condition;
 
-  late final _num =
-      TextEditingController(text: widget.printer?.printerNumber ?? '');
+  late final _num = TextEditingController(
+      text: widget.printer?.printerNumber ?? widget.initialCode ?? '');
   late final _model = TextEditingController(text: widget.printer?.model ?? '');
   late final _loc = TextEditingController(text: widget.printer?.location ?? '');
 
@@ -72,7 +72,7 @@ class _PrinterFormScreenState extends State<PrinterFormScreen> {
       if (!mounted) {
         return;
       }
-      showSnack(context, 'Printer saved successfully!');
+      showSnack(context, 'Printer saved');
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) {
@@ -112,7 +112,7 @@ class _PrinterFormScreenState extends State<PrinterFormScreen> {
     final isNew = widget.printer == null;
 
     return Scaffold(
-      appBar: FintechAppBar(
+      appBar: TechnicalAppBar(
         title: isNew ? 'Add Printer' : 'Edit Printer',
       ),
       body: GestureDetector(
@@ -127,8 +127,8 @@ class _PrinterFormScreenState extends State<PrinterFormScreen> {
                   ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 40),
               children: [
-                const SectionLabel('DEVICE IDENTITY'),
-                FintechGroupedCard(
+                const SectionLabel('Device identity'),
+                TechnicalSectionCard(
                   children: [
                     _buildField(
                       controller: _num,
@@ -149,8 +149,8 @@ class _PrinterFormScreenState extends State<PrinterFormScreen> {
                     ),
                   ],
                 ),
-                const SectionLabel('CONDITION'),
-                FintechGroupedCard(
+                const SectionLabel('Condition'),
+                TechnicalSectionCard(
                   children: [
                     SizedBox(
                       width: double.infinity,
@@ -166,17 +166,17 @@ class _PrinterFormScreenState extends State<PrinterFormScreen> {
                           ButtonSegment<String>(
                             value: 'Good',
                             label: Text('Good',
-                                style: TextStyle(fontWeight: FontWeight.w700)),
+                                style: TextStyle(fontWeight: FontWeight.w500)),
                           ),
                           ButtonSegment<String>(
                             value: 'Fair',
                             label: Text('Fair',
-                                style: TextStyle(fontWeight: FontWeight.w700)),
+                                style: TextStyle(fontWeight: FontWeight.w500)),
                           ),
                           ButtonSegment<String>(
                             value: 'Poor',
                             label: Text('Poor',
-                                style: TextStyle(fontWeight: FontWeight.w700)),
+                                style: TextStyle(fontWeight: FontWeight.w500)),
                           ),
                         ],
                         selected: {_condition},
@@ -189,30 +189,23 @@ class _PrinterFormScreenState extends State<PrinterFormScreen> {
                 const SizedBox(height: 16),
                 SizedBox(
                   height: 52,
-                  child: FilledButton.icon(
+                  child: ElevatedButton.icon(
                     onPressed: _saving ? null : _save,
                     icon: _saving
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 20,
                             height: 20,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Colors.white,
+                              color: Theme.of(context).colorScheme.onPrimary,
                             ),
                           )
                         : const Icon(Icons.check_circle_outline_rounded, size: 20),
                     label: Text(
                       isNew ? 'Save Printer' : 'Update Printer',
                       style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.2,
-                      ),
-                    ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.printerColor,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ),

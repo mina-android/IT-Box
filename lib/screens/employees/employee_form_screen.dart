@@ -1,8 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../database/database_helper.dart';
 import '../../models/employee.dart';
 import '../../widgets/common_widgets.dart';
-import '../../theme/app_theme.dart';
 
 class EmployeeFormScreen extends StatefulWidget {
   final Employee? employee;
@@ -73,7 +72,7 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: FintechAppBar(
+      appBar: TechnicalAppBar(
         title: widget.employee == null ? 'Add Employee' : 'Edit Employee',
       ),
       body: ShakeWidget(
@@ -84,7 +83,7 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
             children: [
-              FintechGroupedCard(
+              TechnicalSectionCard(
                 title: 'Employee Profile',
                 icon: Icons.badge_outlined,
                 children: [
@@ -118,7 +117,7 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen> {
                           style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
                       subtitle: const Text('Record employee start & onboarding event in activity history',
                           style: TextStyle(fontSize: 11.5)),
-                      secondary: const Icon(Icons.history_edu_rounded, color: AppColors.primary),
+                      secondary: Icon(Icons.history_edu_rounded, color: Theme.of(context).colorScheme.primary),
                     ),
                   ],
                 ],
@@ -127,18 +126,14 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen> {
               ElevatedButton.icon(
                 onPressed: _saving ? null : _save,
                 icon: _saving
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                     : const Icon(Icons.check_circle_outline, size: 20),
                 label: Text(
                   widget.employee == null ? 'Create Employee Profile' : 'Save Changes',
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                  style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
                   minimumSize: const Size.fromHeight(52),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  elevation: 0,
                 ),
               ),
             ],

@@ -1,5 +1,5 @@
 // lib/screens/wifi_networks/wifi_network_form_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../database/database_helper.dart';
 import '../../models/wifi_network.dart';
 import '../../theme/app_theme.dart';
@@ -8,7 +8,14 @@ import '../../widgets/common_widgets.dart';
 
 class WifiNetworkFormScreen extends StatefulWidget {
   final WifiNetwork? network;
-  const WifiNetworkFormScreen({super.key, this.network});
+  final String? initialSsid;
+  final String? initialPassword;
+  const WifiNetworkFormScreen({
+    super.key,
+    this.network,
+    this.initialSsid,
+    this.initialPassword,
+  });
 
   @override
   State<WifiNetworkFormScreen> createState() => _WifiNetworkFormScreenState();
@@ -34,8 +41,10 @@ class _WifiNetworkFormScreenState extends State<WifiNetworkFormScreen> {
   void initState() {
     super.initState();
     final n = widget.network;
-    _nameCtrl = TextEditingController(text: n?.networkName ?? '');
-    _passCtrl = TextEditingController(text: n?.password ?? '');
+    _nameCtrl = TextEditingController(
+        text: n?.networkName ?? widget.initialSsid ?? '');
+    _passCtrl = TextEditingController(
+        text: n?.password ?? widget.initialPassword ?? '');
     _phoneCtrl = TextEditingController(text: n?.phoneNumber ?? '');
     _locCtrl = TextEditingController(text: n?.locationDevice ?? '');
     _adminUserCtrl = TextEditingController(text: n?.adminUsername ?? '');
@@ -113,7 +122,7 @@ class _WifiNetworkFormScreenState extends State<WifiNetworkFormScreen> {
     final cs = theme.colorScheme;
 
     return Scaffold(
-      appBar: FintechAppBar(
+      appBar: TechnicalAppBar(
         title: isEdit ? 'Edit Wi-Fi Network' : 'Add Wi-Fi Network',
         subtitle: isEdit ? 'Update wireless credentials' : 'Register standalone wireless network',
       ),
@@ -128,8 +137,8 @@ class _WifiNetworkFormScreenState extends State<WifiNetworkFormScreen> {
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(18, 12, 18, 40),
               children: [
-                const SectionLabel('WIRELESS ACCESS CREDENTIALS'),
-                FintechGroupedCard(
+                const SectionLabel('Wireless access credentials'),
+                TechnicalSectionCard(
                   children: [
                     AppTextField(
                       controller: _nameCtrl,
@@ -181,8 +190,8 @@ class _WifiNetworkFormScreenState extends State<WifiNetworkFormScreen> {
                   ],
                 ),
                 const SizedBox(height: 20),
-                const SectionLabel('HARDWARE ADMIN MANAGEMENT'),
-                FintechGroupedCard(
+                const SectionLabel('Hardware admin management'),
+                TechnicalSectionCard(
                   children: [
                     AppTextField(
                       controller: _adminUserCtrl,
@@ -227,15 +236,18 @@ class _WifiNetworkFormScreenState extends State<WifiNetworkFormScreen> {
                 ElevatedButton.icon(
                   onPressed: _saving ? null : _save,
                   icon: _saving
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Theme.of(context).colorScheme.onPrimary,
+                          ),
                         )
                       : const Icon(Icons.check_rounded, size: 20),
                   label: Text(
                     isEdit ? 'Save Changes' : 'Save Wi-Fi Network',
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                    style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 16),
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: theme.colorScheme.primary,

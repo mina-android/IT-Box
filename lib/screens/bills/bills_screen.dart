@@ -1,12 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../database/database_helper.dart';
 import '../../models/bill.dart';
 import '../../services/currency_service.dart';
+import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
-import '../../widgets/selection_bottom_bar.dart';
 import 'bill_form_screen.dart';
-
-const _billColor = Color(0xFF8B5CF6); // Electric Purple
 
 class BillsScreen extends StatefulWidget {
   final int? initialItemId;
@@ -23,7 +21,6 @@ class _BillsScreenState extends State<BillsScreen> {
   String? _catFilter;
   String _query = '';
   bool _loading = true;
-  bool _showSearch = false;
   bool _handledInitial = false;
   final Set<int> _selectedIds = {};
   bool get _isSelectionMode => _selectedIds.isNotEmpty;
@@ -47,9 +44,14 @@ class _BillsScreenState extends State<BillsScreen> {
     if (!ok || !mounted) {
       return;
     }
+    final count = _selectedIds.length;
     for (final id in _selectedIds) {
       await _db.deleteBill(id);
     }
+    if (!mounted) {
+      return;
+    }
+    showSnack(context, '$count bill(s) deleted');
     setState(() => _selectedIds.clear());
     _load();
   }
@@ -57,8 +59,14 @@ class _BillsScreenState extends State<BillsScreen> {
   @override
   void initState() {
     super.initState();
+    final cached = _db.cachedBills;
+    if (cached != null) {
+      _all = cached;
+      _filtered = List.from(cached);
+      _loading = false;
+    }
     _db.addListener(_onDbChanged);
-    _load();
+    _load(showLoader: _loading);
   }
 
   @override
@@ -92,7 +100,8 @@ class _BillsScreenState extends State<BillsScreen> {
         _loading = false;
       });
       if (!_handledInitial && widget.initialItemId != null) {
-        final match = bills.where((b) => b.id == widget.initialItemId).firstOrNull;
+        final match =
+            bills.where((b) => b.id == widget.initialItemId).firstOrNull;
         if (match != null) {
           _handledInitial = true;
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -135,19 +144,38 @@ class _BillsScreenState extends State<BillsScreen> {
   }
 
   void _showDetail(Bill b) {
-    showFintechBottomSheet(
+    showTechnicalInspectorSheet(
       context: context,
-      child: _BillDetailSheet(
-        bill: b,
-        onEdit: () {
-          Navigator.pop(context);
-          _openForm(b);
-        },
-        onDelete: () {
-          Navigator.pop(context);
-          _delete(b);
-        },
-      ),
+      tag: b.category,
+      title: b.number,
+      subtitle: CurrencyService().format(b.price),
+      rows: [
+        TechnicalSpecRow(label: 'Category', value: b.category),
+        TechnicalSpecRow(label: 'Account / Number', value: b.number, monospace: true, copyable: true),
+        TechnicalSpecRow(label: 'Amount', value: CurrencyService().format(b.price), monospace: true),
+        TechnicalSpecRow(label: 'Responsible', value: b.person),
+        TechnicalSpecRow(label: 'Notes / Provider', value: b.notes),
+      ],
+      actions: [
+        TechnicalInspectorAction(
+          label: 'Edit',
+          icon: Icons.edit_outlined,
+          isPrimary: true,
+          onPressed: () {
+            Navigator.pop(context);
+            _openForm(b);
+          },
+        ),
+        TechnicalInspectorAction(
+          label: 'Delete',
+          icon: Icons.delete_outline_rounded,
+          isDestructive: true,
+          onPressed: () {
+            Navigator.pop(context);
+            _delete(b);
+          },
+        ),
+      ],
     );
   }
 
@@ -185,30 +213,12 @@ class _BillsScreenState extends State<BillsScreen> {
     _load();
   }
 
-  Color _catColor(String cat) => switch (cat) {
-        'MiFis' => const Color(0xFF0EA5E9),
-        '4G Internet' => const Color(0xFF10B981),
-        'Landline Internet' => const Color(0xFF3B82F6),
-        'Landline Phone' => const Color(0xFFF59E0B),
-        'Mobile Phone' => const Color(0xFFEF4444),
-        _ => _billColor,
-      };
-
-  IconData _catIcon(String cat) => switch (cat) {
-        'MiFis' => Icons.wifi_tethering_rounded,
-        '4G Internet' => Icons.cell_tower_rounded,
-        'Landline Internet' => Icons.router_rounded,
-        'Landline Phone' => Icons.phone_rounded,
-        'Mobile Phone' => Icons.smartphone_rounded,
-        _ => Icons.receipt_long_rounded,
-      };
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final p = TechnicalPalette.of(context);
     final totalSum = _filtered.fold(0.0, (s, b) => s + b.price);
 
-    final categories = [
+    const categories = [
       null,
       'MiFis',
       '4G Internet',
@@ -218,157 +228,107 @@ class _BillsScreenState extends State<BillsScreen> {
     ];
 
     return Scaffold(
-      appBar: FintechAppBar(
-        title: 'Recurring Bills',
+      appBar: TechnicalAppBar(
+        title: 'Recurring bills',
         subtitle: _filtered.isEmpty
             ? 'Fixed lines & cellular services'
-            : '${_filtered.length} active bills • ${CurrencyService().format(totalSum)}',
-        actions: [
-          FintechCircleButton(
-            icon: _showSearch ? Icons.search_off_rounded : Icons.search_rounded,
-            tooltip: 'Search',
-            onPressed: () {
-              setState(() {
-                _showSearch = !_showSearch;
-                if (!_showSearch) {
-                  _searchCtrl.clear();
-                  _query = '';
-                  _applyFilter();
-                }
-              });
-            },
-          ),
-        ],
+            : '${_filtered.length} active · ${CurrencyService().format(totalSum)}',
       ),
       body: Column(
         children: [
-          if (_showSearch)
-            SearchBar2(
-              controller: _searchCtrl,
-              hint: 'Search number, category, person or notes...',
-              onChanged: (v) {
-                setState(() {
-                  _query = v;
-                  _applyFilter();
-                });
-              },
-            ),
-          // Filter chips
-          FintechFilterBar(
+          TechnicalSearchSelectionBar(
+            controller: _searchCtrl,
+            hint: 'Search number, category, person or notes...',
+            onChanged: (v) {
+              setState(() {
+                _query = v;
+                _applyFilter();
+              });
+            },
+            selectionActive: _isSelectionMode,
+            selectedCount: _selectedIds.length,
+            totalCount: _filtered.length,
+            onClearSelection: () => setState(() => _selectedIds.clear()),
+            onDeleteSelected: _bulkDelete,
+            onSelectAll: () {
+              setState(() {
+                _selectedIds.addAll(
+                  _filtered.where((b) => b.id != null).map((b) => b.id!),
+                );
+              });
+            },
+            onDeselectAll: () => setState(() => _selectedIds.clear()),
+          ),
+          TechnicalFilterBar(
             children: [
               for (final cat in categories)
-                FintechFilterPill(
-                  label: cat ?? 'All Bills',
+                TechnicalFilterPill(
+                  label: cat ?? 'All bills',
                   selected: _catFilter == cat,
-                  color: cat != null ? _catColor(cat) : _billColor,
                   onTap: () => _setFilter(cat),
                 ),
             ],
           ),
-
-          // Total Bar
           if (_filtered.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 12),
-                decoration: BoxDecoration(
-                  color: _billColor.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: _billColor.withValues(alpha: 0.22),
-                    width: 1,
-                  ),
-                ),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+              child: TechnicalSectionCard(
+                margin: EdgeInsets.zero,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 child: Row(
                   children: [
-                    const Icon(Icons.receipt_long_rounded,
-                        color: _billColor, size: 20),
-                    const SizedBox(width: 10),
                     Text(
-                      '${_filtered.length} Bill${_filtered.length > 1 ? 's' : ''}',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: theme.colorScheme.onSurface
-                            .withValues(alpha: 0.7),
-                      ),
+                      '${_filtered.length} bill${_filtered.length > 1 ? 's' : ''}',
+                      style: TextStyle(fontSize: 12.5, color: p.textSecondary),
                     ),
                     const Spacer(),
                     Text(
-                      'Total: ${CurrencyService().format(totalSum)}',
-                      style: const TextStyle(
-                        color: _billColor,
-                        fontWeight: FontWeight.w800,
+                      CurrencyService().format(totalSum),
+                      style: credentialFont(
                         fontSize: 13.5,
-                        letterSpacing: -0.2,
+                        fontWeight: FontWeight.w500,
+                        color: p.textPrimary,
                       ),
                     ),
                   ],
                 ),
               ),
             ),
-
           Expanded(
             child: _loading
                 ? const ShimmerListLoader()
                 : _filtered.isEmpty
                     ? const EmptyState(
                         icon: Icons.receipt_long_rounded,
-                        title: 'No Bills Logged',
+                        title: 'No bills logged',
                         subtitle: 'Tap + to register internet or phone bills',
                       )
                     : GridView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 92),
                         gridDelegate:
                             const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 2,
-                          crossAxisSpacing: 10,
-                          mainAxisSpacing: 10,
-                          childAspectRatio: 1.32,
+                          crossAxisSpacing: 8,
+                          mainAxisSpacing: 8,
+                          childAspectRatio: 1.08,
                         ),
                         itemCount: _filtered.length,
                         itemBuilder: (_, i) {
                           final b = _filtered[i];
-                          final cc = _catColor(b.category);
                           final isSelected = _selectedIds.contains(b.id);
                           return SlideInAndFade(
                             index: i,
-                            child: InventoryGridCard(
+                            child: TechnicalGridCard(
+                              tag: b.category,
+                              title: CurrencyService().format(b.price),
+                              spec: b.number,
+                              footer: b.person.isNotEmpty ? b.person : b.notes,
                               selected: isSelected,
+                              selectionMode: _isSelectionMode,
                               onTap: _isSelectionMode
                                   ? () => _toggleSelection(b.id!)
                                   : () => _showDetail(b),
                               onLongPress: () => _toggleSelection(b.id!),
-                              leading: IconBox(
-                                icon: _catIcon(b.category),
-                                color: cc,
-                                size: 36,
-                              ),
-                              badge: Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 7, vertical: 2.5),
-                                decoration: BoxDecoration(
-                                  color: cc.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: cc.withValues(alpha: 0.28),
-                                  ),
-                                ),
-                                child: Text(
-                                  b.category,
-                                  style: TextStyle(
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: cc,
-                                  ),
-                                ),
-                              ),
-                              title: CurrencyService().format(b.price),
-                              subtitle: b.number,
-                              extra:
-                                  b.person.isNotEmpty ? b.person : null,
                             ),
                           );
                         },
@@ -379,176 +339,11 @@ class _BillsScreenState extends State<BillsScreen> {
       floatingActionButton: _isSelectionMode
           ? null
           : SmoothExitFab(
-              child: FintechFab(
+              child: TechnicalFab(
                 onPressed: () => _openForm(),
-                color: Theme.of(context).colorScheme.primary,
-                tooltip: 'Add Bill',
+                tooltip: 'Add bill',
               ),
             ),
-      bottomNavigationBar: _isSelectionMode
-          ? SelectionBottomBar(
-              selectedCount: _selectedIds.length,
-              totalCount: _filtered.length,
-              onSelectAll: () {
-                setState(() {
-                  _selectedIds.addAll(_filtered.where((b) => b.id != null).map((b) => b.id!));
-                });
-              },
-              onDeselectAll: () => setState(() => _selectedIds.clear()),
-              onClose: () => setState(() => _selectedIds.clear()),
-              onDelete: _bulkDelete,
-            )
-          : null,
-    );
-  }
-}
-
-class _BillDetailSheet extends StatelessWidget {
-  final Bill bill;
-  final VoidCallback onEdit, onDelete;
-  const _BillDetailSheet({
-    required this.bill,
-    required this.onEdit,
-    required this.onDelete,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cc = switch (bill.category) {
-      'MiFis' => const Color(0xFF0EA5E9),
-      '4G Internet' => const Color(0xFF10B981),
-      'Landline Internet' => const Color(0xFF3B82F6),
-      'Landline Phone' => const Color(0xFFF59E0B),
-      'Mobile Phone' => const Color(0xFFEF4444),
-      _ => const Color(0xFF8B5CF6),
-    };
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: cc.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(
-                color: cc.withValues(alpha: 0.25),
-                width: 1,
-              ),
-            ),
-            child: Row(
-              children: [
-                IconBox(
-                  icon: switch (bill.category) {
-                    'MiFis' => Icons.wifi_tethering_rounded,
-                    '4G Internet' => Icons.cell_tower_rounded,
-                    'Landline Internet' => Icons.router_rounded,
-                    'Landline Phone' => Icons.phone_rounded,
-                    'Mobile Phone' => Icons.smartphone_rounded,
-                    _ => Icons.receipt_long_rounded,
-                  },
-                  color: cc,
-                  size: 48,
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        bill.number,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 17,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        CurrencyService().format(bill.price),
-                        style: TextStyle(
-                          color: cc,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 18,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: onEdit,
-                  icon: const Icon(Icons.edit_outlined, size: 16),
-                  label: const Text('Edit Bill'),
-                  style: OutlinedButton.styleFrom(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: onDelete,
-                  icon: Icon(Icons.delete_outline_rounded,
-                      size: 16, color: theme.colorScheme.error),
-                  label: Text('Delete',
-                      style: TextStyle(color: theme.colorScheme.error)),
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(
-                      color: theme.colorScheme.error.withValues(alpha: 0.35),
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          const SectionLabel('BILL STATEMENT DETAILS'),
-          FintechGroupedCard(
-            children: [
-              DetailRow(
-                label: 'Category',
-                value: bill.category,
-                icon: Icons.category_rounded,
-              ),
-              DetailRow(
-                label: 'Account / Number',
-                value: bill.number,
-                icon: Icons.tag_rounded,
-                copyable: true,
-              ),
-              if (bill.person.isNotEmpty)
-                DetailRow(
-                  label: 'Responsible Person',
-                  value: bill.person,
-                  icon: Icons.person_outline_rounded,
-                ),
-              if (bill.notes.isNotEmpty)
-                DetailRow(
-                  label: 'Notes / Provider',
-                  value: bill.notes,
-                  icon: Icons.notes_rounded,
-                ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 }

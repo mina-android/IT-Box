@@ -13,13 +13,13 @@ class ExcelService {
   // ── header style helper ──────────────────────────────────────────
   static CellStyle get _header => CellStyle(
     bold: true,
-    backgroundColorHex: ExcelColor.fromHexString('#1565C0'),
+    backgroundColorHex: ExcelColor.fromHexString('#171717'),
     fontColorHex: ExcelColor.fromHexString('#FFFFFF'),
     horizontalAlign: HorizontalAlign.Center,
   );
 
   static CellStyle get _altRow => CellStyle(
-    backgroundColorHex: ExcelColor.fromHexString('#EAF4FF'),
+    backgroundColorHex: ExcelColor.fromHexString('#F4F4F5'),
   );
 
   // ── Generic table writer ─────────────────────────────────────────

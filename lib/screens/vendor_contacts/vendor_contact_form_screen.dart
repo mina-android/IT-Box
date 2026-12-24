@@ -1,5 +1,5 @@
 // lib/screens/vendor_contacts/vendor_contact_form_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../database/database_helper.dart';
 import '../../models/vendor_contact.dart';
 import '../../theme/app_theme.dart';
@@ -122,7 +122,7 @@ class _VendorContactFormScreenState extends State<VendorContactFormScreen> {
     final isEdit = widget.contact != null;
 
     return Scaffold(
-      appBar: FintechAppBar(
+      appBar: TechnicalAppBar(
         title: isEdit ? 'Edit Contact' : 'Add Vendor Contact',
       ),
       body: GestureDetector(
@@ -136,10 +136,10 @@ class _VendorContactFormScreenState extends State<VendorContactFormScreen> {
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(18, 12, 18, 40),
               children: [
-                const SectionLabel('VENDOR CLASSIFICATION'),
-                FintechGroupedCard(
+                const SectionLabel('Vendor classification'),
+                TechnicalSectionCard(
                   children: [
-                    FintechDropdown<String>(
+                    TechnicalDropdown<String>(
                       labelText: 'Contact Type',
                       prefixIcon: const Icon(Icons.category_rounded, size: 20),
                       value: _contactType,
@@ -181,8 +181,8 @@ class _VendorContactFormScreenState extends State<VendorContactFormScreen> {
                   ],
                 ),
                 const SizedBox(height: 18),
-                const SectionLabel('CONTACT & CONTRACT DETAILS'),
-                FintechGroupedCard(
+                const SectionLabel('Contact & contract details'),
+                TechnicalSectionCard(
                   children: [
                     AppTextField(
                       controller: _phoneCtrl,
@@ -212,7 +212,7 @@ class _VendorContactFormScreenState extends State<VendorContactFormScreen> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    FintechDropdown<String>(
+                    TechnicalDropdown<String>(
                       labelText: 'SLA Tier',
                       prefixIcon: const Icon(Icons.verified_outlined, size: 20),
                       value: _slaTier,
@@ -249,21 +249,21 @@ class _VendorContactFormScreenState extends State<VendorContactFormScreen> {
                 ElevatedButton.icon(
                   onPressed: _saving ? null : _save,
                   icon: _saving
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Theme.of(context).colorScheme.onPrimary,
+                          ),
                         )
                       : const Icon(Icons.check_circle_outline_rounded),
                   label: Text(
                     _saving ? 'Saving...' : (isEdit ? 'Update Contact' : 'Save Contact'),
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                    style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.vendorColor,
-                    foregroundColor: Colors.white,
                     minimumSize: const Size.fromHeight(52),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   ),
                 ),
               ],

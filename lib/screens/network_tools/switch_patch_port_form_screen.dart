@@ -1,5 +1,5 @@
 // lib/screens/network_tools/switch_patch_port_form_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../database/database_helper.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
@@ -81,7 +81,7 @@ class _SwitchPatchPortFormScreenState extends State<SwitchPatchPortFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: FintechAppBar(
+      appBar: TechnicalAppBar(
         title: 'Port #${widget.portNumber}',
         subtitle: widget.switchName != null
             ? '${widget.switchName} • Configure port'
@@ -90,7 +90,7 @@ class _SwitchPatchPortFormScreenState extends State<SwitchPatchPortFormScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
         children: [
-          FintechDropdown<String>(
+          TechnicalDropdown<String>(
             value: _status,
             labelText: 'Port Status',
             prefixIcon: const Icon(Icons.settings_input_hdmi_rounded),

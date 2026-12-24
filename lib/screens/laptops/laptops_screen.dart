@@ -1,15 +1,16 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:signature/signature.dart';
 import '../../database/database_helper.dart';
 import '../../models/laptop.dart';
 import '../../models/employee.dart';
 import '../../services/custody_pdf_service.dart';
+import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
-import '../../widgets/selection_bottom_bar.dart';
-import 'laptop_form_screen.dart';
+import '../home_screen.dart' show HomeShellScope;
 import '../maintenance/device_maintenance_screen.dart';
+import 'laptop_form_screen.dart';
 
 class LaptopsScreen extends StatefulWidget {
   final int? initialItemId;
@@ -18,7 +19,8 @@ class LaptopsScreen extends StatefulWidget {
   State<LaptopsScreen> createState() => _LaptopsScreenState();
 }
 
-class _LaptopsScreenState extends State<LaptopsScreen> with AutomaticKeepAliveClientMixin {
+class _LaptopsScreenState extends State<LaptopsScreen>
+    with AutomaticKeepAliveClientMixin {
   final _db = DatabaseHelper();
   StreamSubscription<List<Laptop>>? _sub;
   final _search = TextEditingController();
@@ -35,6 +37,12 @@ class _LaptopsScreenState extends State<LaptopsScreen> with AutomaticKeepAliveCl
   @override
   void initState() {
     super.initState();
+    final cached = _db.cachedLaptops;
+    if (cached != null) {
+      _all = cached;
+      _filtered = List.from(cached);
+      _loading = false;
+    }
     _sub = _db.watchLaptops().listen((list) {
       if (mounted) {
         setState(() {
@@ -43,7 +51,8 @@ class _LaptopsScreenState extends State<LaptopsScreen> with AutomaticKeepAliveCl
           _loading = false;
         });
         if (!_handledInitial && widget.initialItemId != null) {
-          final match = list.where((l) => l.id == widget.initialItemId).firstOrNull;
+          final match =
+              list.where((l) => l.id == widget.initialItemId).firstOrNull;
           if (match != null) {
             _handledInitial = true;
             WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -124,13 +133,14 @@ class _LaptopsScreenState extends State<LaptopsScreen> with AutomaticKeepAliveCl
     if (!confirm || !mounted) {
       return;
     }
+    final count = _selectedIds.length;
     for (final id in _selectedIds) {
       await _db.deleteLaptop(id);
     }
     if (!mounted) {
       return;
     }
-    showSnack(context, '${_selectedIds.length} laptops deleted');
+    showSnack(context, '$count laptops deleted');
     _selectedIds.clear();
     _load(showLoader: false);
   }
@@ -169,356 +179,87 @@ class _LaptopsScreenState extends State<LaptopsScreen> with AutomaticKeepAliveCl
     _load(showLoader: false);
   }
 
+  Color _conditionDot(TechnicalPalette p, String condition) {
+    return switch (condition.toLowerCase()) {
+      'good' => p.positive,
+      'fair' => p.caution,
+      _ => p.negative,
+    };
+  }
+
   void _showDetail(Laptop l) {
-    showFintechBottomSheet(
+    final p = TechnicalPalette.of(context);
+    showTechnicalInspectorSheet(
       context: context,
-      child: _LaptopDetailSheet(
-        laptop: l,
-        onEdit: () {
-          Navigator.pop(context);
-          _openForm(l);
-        },
-        onDelete: () {
-          Navigator.pop(context);
-          _delete(l);
-        },
-      ),
+      tag: '#${l.laptopNumber}',
+      title: l.model,
+      subtitle: l.user.isNotEmpty ? 'Assigned to ${l.user}' : 'Unassigned',
+      statusDotColor: _conditionDot(p, l.condition),
+      statusLabel: l.condition,
+      rows: [
+        TechnicalSpecRow(label: 'Laptop Number', value: l.laptopNumber, monospace: true, copyable: true),
+        TechnicalSpecRow(label: 'CPU', value: l.cpu, copyable: true),
+        TechnicalSpecRow(label: 'GPU', value: l.gpu),
+        TechnicalSpecRow(label: 'RAM', value: l.ram, monospace: true),
+        TechnicalSpecRow(label: 'Storage', value: l.storage, monospace: true),
+        TechnicalSpecRow(
+          label: 'Assigned User',
+          value: l.user.isNotEmpty ? l.user : 'Unassigned',
+        ),
+        if (l.password.isNotEmpty)
+          TechnicalSecretRow(label: 'Password', secret: l.password),
+      ],
+      actions: [
+        TechnicalInspectorAction(
+          label: 'Custody Slip',
+          icon: Icons.assignment_turned_in_outlined,
+          isPrimary: true,
+          onPressed: () {
+            Navigator.pop(context);
+            _openCustodySlip(l);
+          },
+        ),
+        TechnicalInspectorAction(
+          label: 'Maintenance',
+          icon: Icons.build_circle_outlined,
+          onPressed: () {
+            Navigator.pop(context);
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => DeviceMaintenanceScreen(
+                  deviceType: 'laptop',
+                  deviceId: l.id!,
+                  deviceName: l.model,
+                  deviceNumber: l.laptopNumber,
+                ),
+              ),
+            );
+          },
+        ),
+        TechnicalInspectorAction(
+          label: 'Edit',
+          icon: Icons.edit_outlined,
+          onPressed: () {
+            Navigator.pop(context);
+            _openForm(l);
+          },
+        ),
+        TechnicalInspectorAction(
+          label: 'Delete',
+          icon: Icons.delete_outline_rounded,
+          isDestructive: true,
+          onPressed: () {
+            Navigator.pop(context);
+            _delete(l);
+          },
+        ),
+      ],
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    super.build(context);
-    final theme = Theme.of(context);
-    return Scaffold(
-      body: Column(
-        children: [
-          SearchBar2(
-            controller: _search,
-            hint: 'Search model, number, user...',
-          ),
-          Expanded(
-            child: _loading
-                ? const ShimmerListLoader()
-                : _filtered.isEmpty
-                    ? EmptyState(
-                        icon: Icons.laptop_mac_rounded,
-                        title: _search.text.isEmpty
-                            ? 'No Laptops Yet'
-                            : 'No Results',
-                        subtitle: _search.text.isEmpty
-                            ? 'Tap + to add a laptop'
-                            : 'Try a different search',
-                      )
-                    : GridView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 10,
-                          mainAxisSpacing: 10,
-                          childAspectRatio: 1.32,
-                        ),
-                        itemCount: _filtered.length,
-                        itemBuilder: (_, i) {
-                          final l = _filtered[i];
-                          final isSelected = _selectedIds.contains(l.id);
-                          return SlideInAndFade(
-                            index: i,
-                            child: InventoryGridCard(
-                              selected: isSelected,
-                              onTap: _isSelectionMode
-                                  ? () => _toggleSelection(l.id!)
-                                  : () => _showDetail(l),
-                              onLongPress: () => _toggleSelection(l.id!),
-                              leading: IconBox(
-                                icon: Icons.laptop_mac_rounded,
-                                color: theme.colorScheme.primary,
-                                size: 36,
-                              ),
-                              badge: ConditionBadge(l.condition),
-                              title: l.model,
-                              subtitle: '# ${l.laptopNumber}',
-                              extra: l.user.isNotEmpty
-                                  ? l.user
-                                  : (l.ram.isNotEmpty ? l.ram : null),
-                            ),
-                          );
-                        },
-                      ),
-          ),
-        ],
-      ),
-      floatingActionButton: _isSelectionMode
-          ? null
-          : Padding(
-              padding: const EdgeInsets.only(bottom: 80),
-              child: FintechFab(
-                onPressed: () => _openForm(),
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? const Color(0xFF81C784)
-                    : const Color(0xFF2E7D32),
-                tooltip: 'Add Laptop',
-              ),
-            ),
-      bottomNavigationBar: _isSelectionMode
-          ? SelectionBottomBar(
-              selectedCount: _selectedIds.length,
-              totalCount: _filtered.length,
-              onSelectAll: () {
-                setState(() {
-                  _selectedIds.addAll(_filtered.where((l) => l.id != null).map((l) => l.id!));
-                });
-              },
-              onDeselectAll: () => setState(() => _selectedIds.clear()),
-              onClose: () => setState(() => _selectedIds.clear()),
-              onDelete: _bulkDelete,
-            )
-          : null,
-    );
-  }
-}
-
-class _LaptopDetailSheet extends StatefulWidget {
-  final Laptop laptop;
-  final VoidCallback onEdit, onDelete;
-  const _LaptopDetailSheet({
-    required this.laptop,
-    required this.onEdit,
-    required this.onDelete,
-  });
-
-  @override
-  State<_LaptopDetailSheet> createState() => _LaptopDetailSheetState();
-}
-
-class _LaptopDetailSheetState extends State<_LaptopDetailSheet> {
-  bool _showPass = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = widget.laptop;
-    final theme = Theme.of(context);
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              IconBox(
-                icon: Icons.laptop_mac_rounded,
-                color: theme.colorScheme.primary,
-                size: 50,
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l.model,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 18,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '# ${l.laptopNumber}',
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              ConditionBadge(l.condition),
-            ],
-          ),
-          const SizedBox(height: 16),
-          // Action Buttons
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: widget.onEdit,
-                  icon: const Icon(Icons.edit_outlined, size: 16),
-                  label: const Text('Edit Details'),
-                  style: OutlinedButton.styleFrom(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: widget.onDelete,
-                  icon: Icon(Icons.delete_outline_rounded,
-                      size: 16, color: theme.colorScheme.error),
-                  label: Text('Delete',
-                      style: TextStyle(color: theme.colorScheme.error)),
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(
-                      color: theme.colorScheme.error.withValues(alpha: 0.35),
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          const SectionLabel('SPECIFICATIONS & HARDWARE'),
-          FintechGroupedCard(
-            children: [
-              DetailRow(
-                label: 'CPU',
-                value: l.cpu,
-                icon: Icons.memory_rounded,
-                copyable: true,
-              ),
-              DetailRow(
-                label: 'GPU',
-                value: l.gpu,
-                icon: Icons.videogame_asset_outlined,
-              ),
-              DetailRow(
-                label: 'RAM',
-                value: l.ram,
-                icon: Icons.storage_rounded,
-              ),
-              DetailRow(
-                label: 'Storage',
-                value: l.storage,
-                icon: Icons.disc_full_outlined,
-              ),
-            ],
-          ),
-          const SectionLabel('ASSIGNMENT & CREDENTIALS'),
-          FintechGroupedCard(
-            children: [
-              DetailRow(
-                label: 'Assigned User',
-                value: l.user.isNotEmpty ? l.user : 'Unassigned',
-                icon: Icons.person_outline_rounded,
-              ),
-              if (l.password.isNotEmpty) ...[
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 7),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color:
-                              theme.colorScheme.primary.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Icon(
-                          Icons.lock_outline_rounded,
-                          size: 15,
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      SizedBox(
-                        width: 110,
-                        child: Text(
-                          'Password',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurface
-                                .withValues(alpha: 0.6),
-                            fontWeight: FontWeight.w600,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Text(
-                          _showPass ? l.password : '••••••••',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13.5,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        icon: Icon(
-                          _showPass
-                              ? Icons.visibility_off_outlined
-                              : Icons.visibility_outlined,
-                          size: 18,
-                          color: theme.colorScheme.primary,
-                        ),
-                        onPressed: () =>
-                            setState(() => _showPass = !_showPass),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: () => _openCustodySlip(context, l),
-              icon: const Icon(Icons.assignment_turned_in_outlined, size: 18),
-              label: const Text('Create Custody Slip (PDF)'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: theme.colorScheme.primary,
-                foregroundColor: theme.colorScheme.onPrimary,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => DeviceMaintenanceScreen(
-                      deviceType: 'laptop',
-                      deviceId: l.id!,
-                      deviceName: l.model,
-                      deviceNumber: l.laptopNumber,
-                    ),
-                  ),
-                );
-              },
-              icon: const Icon(Icons.build_circle_outlined, size: 18),
-              label: const Text('View Maintenance & Repair History'),
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _openCustodySlip(BuildContext context, Laptop l) async {
-    final db = DatabaseHelper();
-    final employees = await db.getEmployees();
+  Future<void> _openCustodySlip(Laptop l) async {
+    final employees = await _db.getEmployees();
     Employee? emp;
     if (l.user.isNotEmpty) {
       for (final e in employees) {
@@ -532,13 +273,14 @@ class _LaptopDetailSheetState extends State<_LaptopDetailSheet> {
     final empPhone = emp?.phoneNumber ?? '';
     final empName = l.user.isNotEmpty ? l.user : 'Assigned Recipient';
 
-    final emails = await db.getEmailAccounts();
+    final emails = await _db.getEmailAccounts();
     for (final ea in emails) {
       if (emp?.id != null && ea.employeeId == emp!.id) {
         empEmail = ea.email;
         break;
       }
-      if (ea.employeeName.isNotEmpty && ea.employeeName.toLowerCase() == l.user.toLowerCase()) {
+      if (ea.employeeName.isNotEmpty &&
+          ea.employeeName.toLowerCase() == l.user.toLowerCase()) {
         empEmail = ea.email;
         break;
       }
@@ -550,175 +292,296 @@ class _LaptopDetailSheetState extends State<_LaptopDetailSheet> {
       exportBackgroundColor: Colors.transparent,
     );
 
-    if (!context.mounted) return;
+    if (!mounted) {
+      sigCtrl.dispose();
+      return;
+    }
 
-    await showFintechBottomSheet(
+    await showTechnicalBottomSheet(
       context: context,
       title: 'Custody Slip Signature',
       subtitle: '${l.model} (#${l.laptopNumber})',
-      child: StatefulBuilder(
-        builder: (ctx, setS) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Assigned to $empName',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-              ),
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'Sign Below to Acknowledge Laptop Custody:',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-            ),
-            const SizedBox(height: 8),
-            Container(
-              height: 160,
-              decoration: BoxDecoration(
-                border: Border.all(color: Colors.grey.shade400),
-                borderRadius: BorderRadius.circular(12),
-                color: Colors.white,
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Signature(
-                  controller: sigCtrl,
+      child: Builder(
+        builder: (ctx) {
+          final p = TechnicalPalette.of(ctx);
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Assigned to $empName',
+                  style: TextStyle(fontSize: 13, color: p.textSecondary),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Sign below to acknowledge laptop custody',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w500,
+                    fontSize: 13,
+                    color: p.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Container(
                   height: 160,
-                  backgroundColor: Colors.white,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: p.hairlineStrong),
+                    borderRadius: BorderRadius.circular(12),
+                    color: Colors.white,
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Signature(
+                      controller: sigCtrl,
+                      height: 160,
+                      backgroundColor: Colors.white,
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton.icon(
-                  onPressed: () => sigCtrl.clear(),
-                  icon: const Icon(Icons.clear_rounded, size: 16),
-                  label: const Text('Clear Signature'),
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: () => sigCtrl.clear(),
+                    icon: const Icon(Icons.clear_rounded, size: 16),
+                    label: const Text('Clear signature'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final sigBytes = await sigCtrl.toPngBytes();
+                          final today =
+                              DateFormat('yyyy-MM-dd').format(DateTime.now());
+                          final specs = {
+                            'Processor (CPU)': l.cpu,
+                            'Graphics (GPU)': l.gpu,
+                            'Memory (RAM)': l.ram,
+                            'Storage': l.storage,
+                          };
+                          final docNum =
+                              await _db.generateNextCustodyDocumentNumber();
+                          final file =
+                              await CustodyPdfService.generateCustodyPdf(
+                            documentNumber: docNum,
+                            employeeName: empName,
+                            employeePhone: empPhone,
+                            employeeEmail: empEmail,
+                            deviceType: 'Laptop',
+                            deviceName: l.model,
+                            deviceNumber: l.laptopNumber,
+                            condition: l.condition,
+                            serialNumber: l.laptopNumber,
+                            handoverDate: today,
+                            dueDate: 'Indefinite / Employment Duration',
+                            signatureBytes: sigBytes,
+                            extraSpecs: specs,
+                          );
+                          await CustodyPdfService.archiveGeneratedSlip(
+                            documentNumber: docNum,
+                            tempPdfFile: file,
+                            sourceType: 'laptop',
+                            sourceId: l.id,
+                            employeeName: empName,
+                            employeePhone: empPhone,
+                            employeeEmail: empEmail,
+                            deviceType: 'Laptop',
+                            deviceName: l.model,
+                            deviceNumber: l.laptopNumber,
+                            condition: l.condition,
+                            serialNumber: l.laptopNumber,
+                            handoverDate: today,
+                            dueDate: 'Indefinite / Employment Duration',
+                            signatureBytes: sigBytes,
+                            extraSpecs: specs,
+                          );
+                          if (ctx.mounted) {
+                            Navigator.pop(ctx);
+                          }
+                          await CustodyPdfService.shareCustodyFile(
+                            file,
+                            empName,
+                            l.model,
+                          );
+                        },
+                        icon: const Icon(Icons.share_rounded, size: 17),
+                        label: const Text('Share PDF'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: () async {
+                          final sigBytes = await sigCtrl.toPngBytes();
+                          final today =
+                              DateFormat('yyyy-MM-dd').format(DateTime.now());
+                          final specs = {
+                            'Processor (CPU)': l.cpu,
+                            'Graphics (GPU)': l.gpu,
+                            'Memory (RAM)': l.ram,
+                            'Storage': l.storage,
+                          };
+                          final docNum =
+                              await _db.generateNextCustodyDocumentNumber();
+                          final file =
+                              await CustodyPdfService.generateCustodyPdf(
+                            documentNumber: docNum,
+                            employeeName: empName,
+                            employeePhone: empPhone,
+                            employeeEmail: empEmail,
+                            deviceType: 'Laptop',
+                            deviceName: l.model,
+                            deviceNumber: l.laptopNumber,
+                            condition: l.condition,
+                            serialNumber: l.laptopNumber,
+                            handoverDate: today,
+                            dueDate: 'Indefinite / Employment Duration',
+                            signatureBytes: sigBytes,
+                            extraSpecs: specs,
+                          );
+                          await CustodyPdfService.archiveGeneratedSlip(
+                            documentNumber: docNum,
+                            tempPdfFile: file,
+                            sourceType: 'laptop',
+                            sourceId: l.id,
+                            employeeName: empName,
+                            employeePhone: empPhone,
+                            employeeEmail: empEmail,
+                            deviceType: 'Laptop',
+                            deviceName: l.model,
+                            deviceNumber: l.laptopNumber,
+                            condition: l.condition,
+                            serialNumber: l.laptopNumber,
+                            handoverDate: today,
+                            dueDate: 'Indefinite / Employment Duration',
+                            signatureBytes: sigBytes,
+                            extraSpecs: specs,
+                          );
+                          if (ctx.mounted) {
+                            Navigator.pop(ctx);
+                          }
+                          await CustodyPdfService.emailCustodyDirect(
+                            file: file,
+                            recipientEmail: empEmail,
+                            employeeName: empName,
+                            device: l.model,
+                          );
+                        },
+                        icon: const Icon(Icons.email_outlined, size: 17),
+                        label: const Text('Email User'),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () async {
-                      final sigBytes = await sigCtrl.toPngBytes();
-                      final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
-                      final specs = {
-                        'Processor (CPU)': l.cpu,
-                        'Graphics (GPU)': l.gpu,
-                        'Memory (RAM)': l.ram,
-                        'Storage': l.storage,
-                      };
-                      final file = await CustodyPdfService.generateCustodyPdf(
-                        employeeName: empName,
-                        employeePhone: empPhone,
-                        employeeEmail: empEmail,
-                        deviceType: 'Laptop',
-                        deviceName: l.model,
-                        deviceNumber: l.laptopNumber,
-                        condition: l.condition,
-                        serialNumber: l.laptopNumber,
-                        handoverDate: today,
-                        dueDate: 'Indefinite / Employment Duration',
-                        signatureBytes: sigBytes,
-                        extraSpecs: specs,
-                      );
-                      await CustodyPdfService.archiveGeneratedSlip(
-                        tempPdfFile: file,
-                        sourceType: 'laptop',
-                        sourceId: l.id,
-                        employeeName: empName,
-                        employeePhone: empPhone,
-                        employeeEmail: empEmail,
-                        deviceType: 'Laptop',
-                        deviceName: l.model,
-                        deviceNumber: l.laptopNumber,
-                        condition: l.condition,
-                        serialNumber: l.laptopNumber,
-                        handoverDate: today,
-                        dueDate: 'Indefinite / Employment Duration',
-                        signatureBytes: sigBytes,
-                        extraSpecs: specs,
-                      );
-                      if (ctx.mounted) {
-                        Navigator.pop(ctx);
-                      }
-                      await CustodyPdfService.shareCustodyFile(file, empName, l.model);
-                    },
-                    icon: const Icon(Icons.share_rounded, size: 18),
-                    label: const Text('Share PDF'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: () async {
-                      final sigBytes = await sigCtrl.toPngBytes();
-                      final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
-                      final specs = {
-                        'Processor (CPU)': l.cpu,
-                        'Graphics (GPU)': l.gpu,
-                        'Memory (RAM)': l.ram,
-                        'Storage': l.storage,
-                      };
-                      final file = await CustodyPdfService.generateCustodyPdf(
-                        employeeName: empName,
-                        employeePhone: empPhone,
-                        employeeEmail: empEmail,
-                        deviceType: 'Laptop',
-                        deviceName: l.model,
-                        deviceNumber: l.laptopNumber,
-                        condition: l.condition,
-                        serialNumber: l.laptopNumber,
-                        handoverDate: today,
-                        dueDate: 'Indefinite / Employment Duration',
-                        signatureBytes: sigBytes,
-                        extraSpecs: specs,
-                      );
-                      await CustodyPdfService.archiveGeneratedSlip(
-                        tempPdfFile: file,
-                        sourceType: 'laptop',
-                        sourceId: l.id,
-                        employeeName: empName,
-                        employeePhone: empPhone,
-                        employeeEmail: empEmail,
-                        deviceType: 'Laptop',
-                        deviceName: l.model,
-                        deviceNumber: l.laptopNumber,
-                        condition: l.condition,
-                        serialNumber: l.laptopNumber,
-                        handoverDate: today,
-                        dueDate: 'Indefinite / Employment Duration',
-                        signatureBytes: sigBytes,
-                        extraSpecs: specs,
-                      );
-                      if (ctx.mounted) {
-                        Navigator.pop(ctx);
-                      }
-                      await CustodyPdfService.emailCustodyDirect(
-                        file: file,
-                        recipientEmail: empEmail,
-                        employeeName: empName,
-                        device: l.model,
-                      );
-                    },
-                    icon: const Icon(Icons.email_outlined, size: 18),
-                    label: const Text('Email to User'),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
     sigCtrl.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final p = TechnicalPalette.of(context);
+    final shellInset = HomeShellScope.of(context);
+    final isEmbedded = shellInset > 0;
+
+    return Scaffold(
+      appBar: isEmbedded
+          ? null
+          : const TechnicalAppBar(title: 'Laptops', subtitle: 'Hardware inventory'),
+      body: Column(
+        children: [
+          TechnicalSearchSelectionBar(
+            controller: _search,
+            hint: 'Search model, number, user, specs...',
+            selectionActive: _isSelectionMode,
+            selectedCount: _selectedIds.length,
+            totalCount: _filtered.length,
+            onClearSelection: () => setState(() => _selectedIds.clear()),
+            onDeleteSelected: _bulkDelete,
+            onSelectAll: () {
+              setState(() {
+                _selectedIds.addAll(
+                  _filtered.where((l) => l.id != null).map((l) => l.id!),
+                );
+              });
+            },
+            onDeselectAll: () => setState(() => _selectedIds.clear()),
+          ),
+          Expanded(
+            child: _loading
+                ? const ShimmerListLoader()
+                : _filtered.isEmpty
+                    ? EmptyState(
+                        icon: Icons.laptop_mac_rounded,
+                        title: _search.text.isEmpty
+                            ? 'No laptops yet'
+                            : 'No results',
+                        subtitle: _search.text.isEmpty
+                            ? 'Tap + to add a laptop'
+                            : 'Try a different search',
+                      )
+                    : GridView.builder(
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          6,
+                          16,
+                          isEmbedded ? shellInset : 92,
+                        ),
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 8,
+                          mainAxisSpacing: 8,
+                          childAspectRatio: 0.96,
+                        ),
+                        itemCount: _filtered.length,
+                        itemBuilder: (_, i) {
+                          final l = _filtered[i];
+                          final isSelected = _selectedIds.contains(l.id);
+                          final memParts = [
+                            if (l.ram.isNotEmpty) l.ram,
+                            if (l.storage.isNotEmpty) l.storage,
+                          ].join(' · ');
+                          return SlideInAndFade(
+                            index: i,
+                            child: TechnicalGridCard(
+                              tag: '#${l.laptopNumber}',
+                              title: l.model,
+                              spec: l.cpu.isNotEmpty ? l.cpu : memParts,
+                              secondarySpec: l.cpu.isNotEmpty ? memParts : null,
+                              footer: l.user.isNotEmpty ? l.user : 'Unassigned',
+                              statusDotColor: _conditionDot(p, l.condition),
+                              selected: isSelected,
+                              selectionMode: _isSelectionMode,
+                              onTap: _isSelectionMode
+                                  ? () => _toggleSelection(l.id!)
+                                  : () => _showDetail(l),
+                              onLongPress: () => _toggleSelection(l.id!),
+                            ),
+                          );
+                        },
+                      ),
+          ),
+        ],
+      ),
+      floatingActionButton: (!isEmbedded && !_isSelectionMode)
+          ? SmoothExitFab(
+              child: TechnicalFab(
+                onPressed: () => _openForm(),
+                tooltip: 'Add laptop',
+              ),
+            )
+          : null,
+    );
   }
 }

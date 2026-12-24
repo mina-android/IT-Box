@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../database/database_helper.dart';
 import '../../models/access_point.dart';
@@ -237,7 +237,7 @@ class _LabelExportScreenState extends State<LabelExportScreen> {
     final titleCtrl = TextEditingController();
     final subCtrl = TextEditingController();
 
-    final added = await showFintechBottomSheet<bool>(
+    final added = await showTechnicalBottomSheet<bool>(
       context: context,
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
@@ -252,10 +252,10 @@ class _LabelExportScreenState extends State<LabelExportScreen> {
           children: [
             const Text(
               'Add Label to Queue',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 16),
-            FintechGroupedCard(
+            TechnicalSectionCard(
               children: [
                 AppTextField(
                   controller: titleCtrl,
@@ -284,12 +284,10 @@ class _LabelExportScreenState extends State<LabelExportScreen> {
                 }
               },
               icon: const Icon(Icons.add_circle_outline_rounded),
-              label: const Text('Add to Queue', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+              label: const Text('Add to Queue', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 15)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
                 minimumSize: const Size.fromHeight(52),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
             ),
           ],
@@ -417,7 +415,7 @@ class _LabelExportScreenState extends State<LabelExportScreen> {
     }
 
     return Scaffold(
-      appBar: FintechAppBar(
+      appBar: TechnicalAppBar(
         title: 'Export Asset Labels & QR',
         subtitle: _activeTab == 2
             ? 'Printable Wi-Fi network credential cards'
@@ -426,7 +424,7 @@ class _LabelExportScreenState extends State<LabelExportScreen> {
                 : 'Printable 4-column device labels'),
         actions: [
           if (_activeTab == 1 && _customQueue.isNotEmpty)
-            FintechCircleButton(
+            TechnicalIconButton(
               icon: Icons.delete_sweep_outlined,
               tooltip: 'Clear Custom Queue',
               onTap: () => setState(() => _customQueue.clear()),
@@ -435,133 +433,8 @@ class _LabelExportScreenState extends State<LabelExportScreen> {
       ),
       body: _dataLoaded
           ? ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               children: [
-                // ── 3-Subtab Mode Switcher ──────────────────────────
-                Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Row(
-                    children: [
-                      // Subtab 0: Category Inventory
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () => setState(() => _activeTab = 0),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            padding: const EdgeInsets.symmetric(vertical: 9),
-                            decoration: BoxDecoration(
-                              color: _activeTab == 0
-                                  ? AppColors.cardSurface(context)
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(11),
-                              boxShadow: _activeTab == 0
-                                  ? [
-                                      BoxShadow(
-                                        color: Colors.black.withValues(alpha: 0.06),
-                                        blurRadius: 4,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ]
-                                  : null,
-                            ),
-                            child: Center(
-                              child: Text(
-                                'Categories',
-                                style: TextStyle(
-                                  fontWeight: _activeTab == 0 ? FontWeight.w800 : FontWeight.w500,
-                                  fontSize: 12.5,
-                                  color: _activeTab == 0
-                                      ? theme.colorScheme.primary
-                                      : theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      // Subtab 1: Custom Label Queue
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () => setState(() => _activeTab = 1),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            padding: const EdgeInsets.symmetric(vertical: 9),
-                            decoration: BoxDecoration(
-                              color: _activeTab == 1
-                                  ? AppColors.cardSurface(context)
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(11),
-                              boxShadow: _activeTab == 1
-                                  ? [
-                                      BoxShadow(
-                                        color: Colors.black.withValues(alpha: 0.06),
-                                        blurRadius: 4,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ]
-                                  : null,
-                            ),
-                            child: Center(
-                              child: Text(
-                                'Custom Queue (${_customQueue.length})',
-                                style: TextStyle(
-                                  fontWeight: _activeTab == 1 ? FontWeight.w800 : FontWeight.w500,
-                                  fontSize: 12.5,
-                                  color: _activeTab == 1
-                                      ? theme.colorScheme.primary
-                                      : theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      // Subtab 2: Wi-Fi Cards
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () => setState(() => _activeTab = 2),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            padding: const EdgeInsets.symmetric(vertical: 9),
-                            decoration: BoxDecoration(
-                              color: _activeTab == 2
-                                  ? AppColors.cardSurface(context)
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(11),
-                              boxShadow: _activeTab == 2
-                                  ? [
-                                      BoxShadow(
-                                        color: Colors.black.withValues(alpha: 0.06),
-                                        blurRadius: 4,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ]
-                                  : null,
-                            ),
-                            child: Center(
-                              child: Text(
-                                'Wi-Fi Cards',
-                                style: TextStyle(
-                                  fontWeight: _activeTab == 2 ? FontWeight.w800 : FontWeight.w500,
-                                  fontSize: 12.5,
-                                  color: _activeTab == 2
-                                      ? theme.colorScheme.primary
-                                      : theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-
                 // ── Wi-Fi Cards Subtab View ────────────────────────
                 if (_activeTab == 2) ...[
                   Row(
@@ -642,9 +515,12 @@ class _LabelExportScreenState extends State<LabelExportScreen> {
                           child: ElevatedButton.icon(
                             onPressed: _loading || _selectedWifiNets.isEmpty ? null : _exportWifiCards,
                             icon: _loading
-                                ? const SizedBox(
+                                ? SizedBox(
                                     width: 16, height: 16,
-                                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: TechnicalPalette.of(context).primaryOnFill,
+                                    ),
                                   )
                                 : const Icon(Icons.print_rounded, size: 18),
                             label: const Text('Standard (3/Page)'),
@@ -682,15 +558,7 @@ class _LabelExportScreenState extends State<LabelExportScreen> {
                                     ? AppColors.cardSurface(context)
                                     : Colors.transparent,
                                 borderRadius: BorderRadius.circular(11),
-                                boxShadow: _exportFormat == 'labels'
-                                    ? [
-                                        BoxShadow(
-                                          color: Colors.black.withValues(alpha: 0.05),
-                                          blurRadius: 3,
-                                          offset: const Offset(0, 1),
-                                        ),
-                                      ]
-                                    : null,
+                                
                               ),
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
@@ -704,7 +572,7 @@ class _LabelExportScreenState extends State<LabelExportScreen> {
                                   Text(
                                     'Text Labels (4-Col)',
                                     style: TextStyle(
-                                      fontWeight: _exportFormat == 'labels' ? FontWeight.w800 : FontWeight.w600,
+                                      fontWeight: _exportFormat == 'labels' ? FontWeight.w600 : FontWeight.w600,
                                       fontSize: 12,
                                       color: _exportFormat == 'labels'
                                           ? theme.colorScheme.primary
@@ -727,15 +595,7 @@ class _LabelExportScreenState extends State<LabelExportScreen> {
                                     ? AppColors.cardSurface(context)
                                     : Colors.transparent,
                                 borderRadius: BorderRadius.circular(11),
-                                boxShadow: _exportFormat == 'qr'
-                                    ? [
-                                        BoxShadow(
-                                          color: Colors.black.withValues(alpha: 0.05),
-                                          blurRadius: 3,
-                                          offset: const Offset(0, 1),
-                                        ),
-                                      ]
-                                    : null,
+                                
                               ),
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
@@ -749,7 +609,7 @@ class _LabelExportScreenState extends State<LabelExportScreen> {
                                   Text(
                                     'QR Code Stickers',
                                     style: TextStyle(
-                                      fontWeight: _exportFormat == 'qr' ? FontWeight.w800 : FontWeight.w600,
+                                      fontWeight: _exportFormat == 'qr' ? FontWeight.w600 : FontWeight.w600,
                                       fontSize: 12,
                                       color: _exportFormat == 'qr'
                                           ? theme.colorScheme.primary
@@ -768,7 +628,7 @@ class _LabelExportScreenState extends State<LabelExportScreen> {
 
                   if (_activeTab == 0) ...[
                     // ── Category chips ──────────────────────────────
-                    const SectionLabel('SELECT CATEGORY'),
+                    const SectionLabel('Select category'),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -776,7 +636,7 @@ class _LabelExportScreenState extends State<LabelExportScreen> {
                         final key = cat['key'] as String;
                         final isSelected = _selectedCategories.contains(key);
                         final cnt = (_labels[key] ?? []).length;
-                        return FintechFilterPill(
+                        return TechnicalFilterPill(
                           label: '${cat['label']} ($cnt)',
                           icon: cat['icon'] as IconData,
                           selected: isSelected,
@@ -797,7 +657,7 @@ class _LabelExportScreenState extends State<LabelExportScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const SectionLabel('TEMPORARY LABELS QUEUE'),
+                        const SectionLabel('Temporary labels queue'),
                         ElevatedButton.icon(
                           onPressed: _addCustomItemDialog,
                           icon: const Icon(Icons.add_rounded, size: 18),
@@ -821,7 +681,7 @@ class _LabelExportScreenState extends State<LabelExportScreen> {
 
                   // ── Preview grid ────────────────────────────────
                   if (_exportFormat == 'qr') ...[
-                    const SectionLabel('QR CODE STICKERS PREVIEW'),
+                    const SectionLabel('Qr code stickers preview'),
                     if (_currentQrItems.isEmpty)
                       const EmptyState(
                         icon: Icons.qr_code_2_rounded,
@@ -858,7 +718,7 @@ class _LabelExportScreenState extends State<LabelExportScreen> {
                                 const SizedBox(height: 6),
                                 Text(
                                   item['code'] ?? '',
-                                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   textAlign: TextAlign.center,
@@ -877,7 +737,7 @@ class _LabelExportScreenState extends State<LabelExportScreen> {
                       ),
                     ],
                   ] else ...[
-                    const SectionLabel('LABEL PREVIEW'),
+                    const SectionLabel('Label preview'),
                     if (labels.isEmpty)
                       const EmptyState(
                         icon: Icons.label_outline,
@@ -918,7 +778,7 @@ class _LabelExportScreenState extends State<LabelExportScreen> {
                                             '—',
                                             textAlign: TextAlign.center,
                                             style: TextStyle(
-                                              fontWeight: FontWeight.w800,
+                                              fontWeight: FontWeight.w600,
                                               fontSize: 12,
                                               color: theme.colorScheme.onSurface
                                                   .withValues(alpha: 0.3),
@@ -933,7 +793,7 @@ class _LabelExportScreenState extends State<LabelExportScreen> {
                                                     cell.split('\n')[0],
                                                     textAlign: TextAlign.center,
                                                     style: TextStyle(
-                                                      fontWeight: FontWeight.w800,
+                                                      fontWeight: FontWeight.w600,
                                                       fontSize: 11,
                                                       color: theme.colorScheme.onSurface,
                                                       letterSpacing: 0.2,
@@ -956,7 +816,7 @@ class _LabelExportScreenState extends State<LabelExportScreen> {
                                                 cell,
                                                 textAlign: TextAlign.center,
                                                 style: TextStyle(
-                                                  fontWeight: FontWeight.w800,
+                                                  fontWeight: FontWeight.w600,
                                                   fontSize: 11,
                                                   color: theme.colorScheme.onSurface,
                                                   letterSpacing: 0.2,
@@ -985,11 +845,11 @@ class _LabelExportScreenState extends State<LabelExportScreen> {
                     ElevatedButton.icon(
                       onPressed: _loading ? null : (_exportFormat == 'qr' ? _exportQr : _export),
                       icon: _loading
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 16, height: 16,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: Colors.white,
+                                color: TechnicalPalette.of(context).primaryOnFill,
                               ),
                             )
                           : Icon(_exportFormat == 'qr' ? Icons.qr_code_2_rounded : Icons.share_outlined),
@@ -1040,6 +900,21 @@ class _LabelExportScreenState extends State<LabelExportScreen> {
               ],
             )
           : const ShimmerListLoader(),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+          child: TechnicalBottomSlotBar(
+            labels: [
+              'Categories',
+              'Queue (${_customQueue.length})',
+              'Wi-Fi Cards',
+            ],
+            selectedIndex: _activeTab,
+            onChanged: (i) => setState(() => _activeTab = i),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -1,11 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import '../../database/database_helper.dart';
 import '../../models/employee.dart';
 import '../../models/log_entry.dart';
 import '../../widgets/common_widgets.dart';
-
-const _logColor = Color(0xFF6366F1);
 
 class LogFormScreen extends StatefulWidget {
   final LogEntry? entry;
@@ -58,7 +56,7 @@ class _LogFormScreenState extends State<LogFormScreen> {
   }
 
   Future<void> _pickDate() async {
-    final picked = await showDatePicker(
+    final picked = await showTechnicalDatePickerSheet(
       context: context,
       initialDate: _date,
       firstDate: DateTime(2020),
@@ -70,7 +68,7 @@ class _LogFormScreenState extends State<LogFormScreen> {
   }
 
   Future<void> _openEmployeePicker() async {
-    final picked = await showFintechEmployeePicker(
+    final picked = await showTechnicalEmployeePicker(
       context: context,
       employees: _employees,
       selectedEmployeeId: _selectedEmployeeId,
@@ -135,7 +133,7 @@ class _LogFormScreenState extends State<LogFormScreen> {
     final isEdit = widget.entry != null;
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: FintechAppBar(
+      appBar: TechnicalAppBar(
         title: isEdit ? 'Edit Ticket' : 'New Support Ticket',
       ),
       body: ShakeWidget(
@@ -146,14 +144,14 @@ class _LogFormScreenState extends State<LogFormScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
             children: [
-              FintechGroupedCard(
+              TechnicalSectionCard(
                 title: 'Ticket Status & Priority',
                 icon: Icons.tune_rounded,
                 children: [
                   Row(
                     children: [
                       Expanded(
-                        child: FintechDropdown<String>(
+                        child: TechnicalDropdown<String>(
                           prefixIcon: const Icon(Icons.sync_rounded),
                           labelText: 'Status',
                           value: _selectedState,
@@ -170,7 +168,7 @@ class _LogFormScreenState extends State<LogFormScreen> {
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: FintechDropdown<String>(
+                        child: TechnicalDropdown<String>(
                           prefixIcon: const Icon(Icons.priority_high_rounded),
                           labelText: 'Priority',
                           value: _selectedPriority,
@@ -191,7 +189,7 @@ class _LogFormScreenState extends State<LogFormScreen> {
                 ],
               ),
               const SizedBox(height: 14),
-              FintechGroupedCard(
+              TechnicalSectionCard(
                 title: 'Requester & Date',
                 icon: Icons.person_outline_rounded,
                 children: [
@@ -247,7 +245,7 @@ class _LogFormScreenState extends State<LogFormScreen> {
                 ],
               ),
               const SizedBox(height: 14),
-              FintechGroupedCard(
+              TechnicalSectionCard(
                 title: 'Problem & Resolution',
                 icon: Icons.description_outlined,
                 children: [
@@ -277,18 +275,14 @@ class _LogFormScreenState extends State<LogFormScreen> {
               ElevatedButton.icon(
                 onPressed: _saving ? null : _save,
                 icon: _saving
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                     : const Icon(Icons.check_circle_outline, size: 20),
                 label: Text(
                   isEdit ? 'Save Ticket Changes' : 'Submit Support Ticket',
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                  style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _logColor,
-                  foregroundColor: Colors.white,
                   minimumSize: const Size.fromHeight(52),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  elevation: 0,
                 ),
               ),
             ],

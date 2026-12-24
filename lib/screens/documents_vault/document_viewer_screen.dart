@@ -2,7 +2,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
@@ -83,12 +83,12 @@ class DocumentViewerScreen extends StatelessWidget {
     final exists = file.existsSync();
 
     return Scaffold(
-      appBar: FintechAppBar(
+      appBar: TechnicalAppBar(
         title: title,
         subtitle: exists ? p.basename(filePath) : 'Missing file',
         actions: [
           if (exists && isPdf && emailRecipient != null)
-            FintechCircleButton(
+            TechnicalIconButton(
               icon: Icons.email_outlined,
               tooltip: 'Email Direct',
               onPressed: () async {
@@ -101,12 +101,12 @@ class DocumentViewerScreen extends StatelessWidget {
               },
             ),
           if (exists) ...[
-            FintechCircleButton(
+            TechnicalIconButton(
               icon: Icons.download_rounded,
               tooltip: 'Save Copy',
               onPressed: () => _saveCopy(context),
             ),
-            FintechCircleButton(
+            TechnicalIconButton(
               icon: Icons.share_rounded,
               tooltip: 'Share',
               onPressed: () => _share(context),

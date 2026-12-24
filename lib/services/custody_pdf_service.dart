@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:shared_preferences/shared_preferences.dart';
 import '../database/database_helper.dart';
 import '../models/custody_document.dart';
 import '../models/laptop.dart';
@@ -12,6 +13,30 @@ import 'document_storage_service.dart';
 import 'pdf_base_helper.dart';
 
 class CustodyPdfService {
+  static const _agreementPrefKey = 'default_custody_agreement_text';
+  static String? _customDefaultAgreement;
+
+  static String get effectiveDefaultAgreementText {
+    final custom = _customDefaultAgreement?.trim() ?? '';
+    return custom.isNotEmpty ? custom : CustodyDocument.defaultAgreementText;
+  }
+
+  static Future<void> loadDefaultAgreementText() async {
+    final prefs = await SharedPreferences.getInstance();
+    _customDefaultAgreement = prefs.getString(_agreementPrefKey);
+  }
+
+  static Future<void> saveDefaultAgreementText(String text) async {
+    final trimmed = text.trim();
+    final prefs = await SharedPreferences.getInstance();
+    if (trimmed.isEmpty) {
+      _customDefaultAgreement = null;
+      await prefs.remove(_agreementPrefKey);
+    } else {
+      _customDefaultAgreement = trimmed;
+      await prefs.setString(_agreementPrefKey, trimmed);
+    }
+  }
   static void _addCustodyDocumentPages(
     pw.Document pdf, {
     required String documentNumber,
@@ -48,7 +73,7 @@ class CustodyPdfService {
               subtitle: 'IT Operations & Asset Management',
               rightTitle: title.toUpperCase(),
               rightSubtitle: documentNumber.isNotEmpty
-                  ? 'Doc: $documentNumber • Date: $handoverDate'
+                  ? 'Doc: $documentNumber | Date: $handoverDate'
                   : 'Date: $handoverDate',
               logoImage: logoImage,
             ),
@@ -57,11 +82,60 @@ class CustodyPdfService {
           ],
         ),
         footer: (context) => pw.Container(
-          alignment: pw.Alignment.centerRight,
           margin: const pw.EdgeInsets.only(top: 12),
-          child: pw.Text(
-            'Page ${context.pageNumber} of ${context.pagesCount}',
-            style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey600),
+          child: pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: pw.CrossAxisAlignment.end,
+            children: [
+              if (documentNumber.isNotEmpty)
+                pw.Row(
+                  crossAxisAlignment: pw.CrossAxisAlignment.center,
+                  children: [
+                    pw.Container(
+                      padding: const pw.EdgeInsets.all(2),
+                      decoration: pw.BoxDecoration(
+                        border: pw.Border.all(color: PdfColors.grey400, width: 0.6),
+                      ),
+                      child: pw.BarcodeWidget(
+                        barcode: pw.Barcode.qrCode(),
+                        data: 'itbox://custody/$documentNumber',
+                        width: 38,
+                        height: 38,
+                      ),
+                    ),
+                    pw.SizedBox(width: 8),
+                    pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      mainAxisSize: pw.MainAxisSize.min,
+                      children: [
+                        pw.Text(
+                          'Verify Custody Slip',
+                          style: pw.TextStyle(
+                            fontSize: 7.5,
+                            fontWeight: pw.FontWeight.bold,
+                            color: PdfColors.blueGrey800,
+                          ),
+                        ),
+                        pw.SizedBox(height: 1),
+                        pw.Text(
+                          documentNumber,
+                          style: pw.TextStyle(
+                            fontSize: 7,
+                            font: pw.Font.courier(),
+                            color: PdfColors.grey700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                )
+              else
+                pw.SizedBox(),
+              pw.Text(
+                'Page ${context.pageNumber} of ${context.pagesCount}',
+                style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey600),
+              ),
+            ],
           ),
         ),
         build: (context) => [
@@ -211,7 +285,7 @@ class CustodyPdfService {
             child: pw.Text(
               agreementText.trim().isNotEmpty
                   ? agreementText.trim()
-                  : CustodyDocument.defaultAgreementText,
+                  : effectiveDefaultAgreementText,
               style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey800),
             ),
           ),
@@ -275,6 +349,7 @@ class CustodyPdfService {
 
   /// Generates a custody PDF for an individual Borrow or Laptop slip and writes to temp.
   static Future<File> generateCustodyPdf({
+    String? documentNumber,
     required String employeeName,
     required String employeePhone,
     required String employeeEmail,
@@ -291,7 +366,9 @@ class CustodyPdfService {
   }) async {
     final pdf = pw.Document();
     final logoImage = PdfBaseHelper.getCompanyLogo();
-    final docNum = CustodyDocument.generateDocumentNumber();
+    final docNum = (documentNumber != null && documentNumber.trim().isNotEmpty)
+        ? documentNumber.trim()
+        : await DatabaseHelper().generateNextCustodyDocumentNumber();
 
     _addCustodyDocumentPages(
       pdf,
@@ -312,7 +389,7 @@ class CustodyPdfService {
           extraSpecs: extraSpecs ?? const {},
         ),
       ],
-      agreementText: CustodyDocument.defaultAgreementText,
+      agreementText: effectiveDefaultAgreementText,
       adminNotes: adminNotes ?? '',
       signatureBytes: signatureBytes,
       logoImage: logoImage,
@@ -329,6 +406,7 @@ class CustodyPdfService {
 
   /// Saves a permanent org-scoped custody PDF and records the slip in `custody_documents`.
   static Future<CustodyDocument> archiveGeneratedSlip({
+    String? documentNumber,
     required File tempPdfFile,
     required String sourceType, // 'borrow' or 'laptop'
     int? sourceId,
@@ -346,7 +424,9 @@ class CustodyPdfService {
     String adminNotes = '',
     Map<String, String>? extraSpecs,
   }) async {
-    final docNum = CustodyDocument.generateDocumentNumber();
+    final docNum = (documentNumber != null && documentNumber.trim().isNotEmpty)
+        ? documentNumber.trim()
+        : await DatabaseHelper().generateNextCustodyDocumentNumber();
     final bytes = await tempPdfFile.readAsBytes();
     final permanentPath = await DocumentStorageService.saveCustodyPdfBytes(
       bytes,
@@ -373,7 +453,7 @@ class CustodyPdfService {
       handoverDate: handoverDate,
       dueDate: dueDate,
       itemsJson: CustodyDocument.encodeItems([item]),
-      agreementText: CustodyDocument.defaultAgreementText,
+      agreementText: effectiveDefaultAgreementText,
       adminNotes: adminNotes,
       signatureBase64: signatureBytes != null ? base64Encode(signatureBytes) : '',
       pdfPath: permanentPath,
@@ -464,11 +544,13 @@ class CustodyPdfService {
     final logoImage = PdfBaseHelper.getCompanyLogo();
     final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
 
+    var nextSeq = await DatabaseHelper().getNextCustodySequenceNumber();
     for (final laptop in laptops) {
       final user = laptop.user.isNotEmpty ? laptop.user : 'Unassigned / In Stock';
+      final docNum = CustodyDocument.generateDocumentNumber(sequence: nextSeq++);
       _addCustodyDocumentPages(
         pdf,
-        documentNumber: CustodyDocument.generateDocumentNumber(),
+        documentNumber: docNum,
         title: 'Equipment Custody Receipt',
         employeeName: user,
         employeePhone: '',

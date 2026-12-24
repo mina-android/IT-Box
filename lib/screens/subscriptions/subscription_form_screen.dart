@@ -1,11 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import '../../database/database_helper.dart';
 import '../../models/subscription.dart';
 import '../../services/currency_service.dart';
 import '../../widgets/common_widgets.dart';
-
-const Color _subColor = Color(0xFFF43F5E);
 
 class SubscriptionFormScreen extends StatefulWidget {
   final Subscription? subscription;
@@ -47,11 +45,12 @@ class _SubscriptionFormScreenState extends State<SubscriptionFormScreen> {
     final initial = _renewalDate.text.isNotEmpty
         ? (DateTime.tryParse(_renewalDate.text) ?? now)
         : now;
-    final picked = await showDatePicker(
+    final picked = await showTechnicalDatePickerSheet(
       context: context,
       initialDate: initial,
       firstDate: DateTime(2020),
       lastDate: DateTime(2035),
+      title: 'Renewal date',
     );
     if (picked != null) {
       setState(() {
@@ -83,7 +82,7 @@ class _SubscriptionFormScreenState extends State<SubscriptionFormScreen> {
       if (!mounted) {
         return;
       }
-      showSnack(context, 'Subscription saved successfully!');
+      showSnack(context, 'Subscription saved');
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) {
@@ -102,7 +101,7 @@ class _SubscriptionFormScreenState extends State<SubscriptionFormScreen> {
     final isEdit = widget.subscription != null;
 
     return Scaffold(
-      appBar: FintechAppBar(
+      appBar: TechnicalAppBar(
         title: isEdit ? 'Edit Subscription' : 'Add Subscription',
       ),
       body: GestureDetector(
@@ -117,8 +116,8 @@ class _SubscriptionFormScreenState extends State<SubscriptionFormScreen> {
                   ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 40),
               children: [
-                const SectionLabel('SUBSCRIPTION SERVICE'),
-                FintechGroupedCard(
+                const SectionLabel('Subscription service'),
+                TechnicalSectionCard(
                   children: [
                     AppTextField(
                       controller: _service,
@@ -133,10 +132,10 @@ class _SubscriptionFormScreenState extends State<SubscriptionFormScreen> {
                   ],
                 ),
 
-                const SectionLabel('BILLING CYCLE & COST'),
-                FintechGroupedCard(
+                const SectionLabel('Billing cycle & cost'),
+                TechnicalSectionCard(
                   children: [
-                    FintechDropdown<String>(
+                    TechnicalDropdown<String>(
                       labelText: 'Billing Interval *',
                       prefixIcon: const Icon(Icons.repeat_rounded, size: 20),
                       value: _type,
@@ -167,10 +166,10 @@ class _SubscriptionFormScreenState extends State<SubscriptionFormScreen> {
                             widthFactor: 1,
                             child: Text(
                               CurrencyService().currency,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
                                 fontSize: 15,
-                                color: _subColor,
+                                color: Theme.of(context).colorScheme.primary,
                               ),
                             ),
                           ),
@@ -189,8 +188,8 @@ class _SubscriptionFormScreenState extends State<SubscriptionFormScreen> {
                   ],
                 ),
 
-                const SectionLabel('RENEWAL & NOTES'),
-                FintechGroupedCard(
+                const SectionLabel('Renewal & notes'),
+                TechnicalSectionCard(
                   children: [
                     AppTextField(
                       controller: _renewalDate,
@@ -225,30 +224,23 @@ class _SubscriptionFormScreenState extends State<SubscriptionFormScreen> {
                 const SizedBox(height: 16),
                 SizedBox(
                   height: 52,
-                  child: FilledButton.icon(
+                  child: ElevatedButton.icon(
                     onPressed: _saving ? null : _save,
                     icon: _saving
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 20,
                             height: 20,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Colors.white,
+                              color: Theme.of(context).colorScheme.onPrimary,
                             ),
                           )
                         : const Icon(Icons.check_circle_outline_rounded, size: 20),
                     label: Text(
                       isEdit ? 'Update Subscription' : 'Add Subscription',
                       style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.2,
-                      ),
-                    ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _subColor,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ),

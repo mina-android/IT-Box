@@ -1,14 +1,12 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import '../../database/database_helper.dart';
 import '../../models/email_account.dart';
-import '../../widgets/common_widgets.dart';
-import '../../widgets/selection_bottom_bar.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/common_widgets.dart';
+import '../home_screen.dart' show HomeShellScope;
 import 'email_form_screen.dart';
-
-const _emailColor = Color(0xFF0EA5E9);
 
 class EmailsScreen extends StatefulWidget {
   final int? initialItemId;
@@ -30,7 +28,6 @@ class _EmailsScreenState extends State<EmailsScreen> {
   List<EmailAccount> _all = [];
   List<EmailAccount> _filtered = [];
   bool _loading = true;
-  bool _showSearch = false;
   bool _handledInitial = false;
   int? _lastHandledToken;
   final Set<int> _selectedIds = {};
@@ -39,13 +36,19 @@ class _EmailsScreenState extends State<EmailsScreen> {
   @override
   void initState() {
     super.initState();
+    final cached = _db.cachedEmailAccounts;
+    if (cached != null) {
+      _all = cached;
+      _filtered = List.from(cached);
+      _loading = false;
+    }
     _db.addListener(_onDbChanged);
-    _load();
+    _load(showLoader: _loading);
     _search.addListener(() {
       if (_debounce?.isActive ?? false) {
         _debounce!.cancel();
       }
-      _debounce = Timer(const Duration(milliseconds: 300), _filter);
+      _debounce = Timer(const Duration(milliseconds: 250), _filter);
     });
   }
 
@@ -107,10 +110,11 @@ class _EmailsScreenState extends State<EmailsScreen> {
     setState(() {
       _filtered = q.isEmpty
           ? List.from(_all)
-          : _all.where((e) =>
-              e.email.toLowerCase().contains(q) ||
-              e.employeeName.toLowerCase().contains(q)
-            ).toList();
+          : _all
+              .where((e) =>
+                  e.email.toLowerCase().contains(q) ||
+                  e.employeeName.toLowerCase().contains(q))
+              .toList();
     });
   }
 
@@ -133,9 +137,14 @@ class _EmailsScreenState extends State<EmailsScreen> {
     if (!ok || !mounted) {
       return;
     }
+    final count = _selectedIds.length;
     for (final id in _selectedIds) {
       await _db.deleteEmailAccount(id);
     }
+    if (!mounted) {
+      return;
+    }
+    showSnack(context, '$count email account(s) deleted');
     setState(() => _selectedIds.clear());
     _load();
   }
@@ -167,307 +176,186 @@ class _EmailsScreenState extends State<EmailsScreen> {
     _load();
   }
 
+  String _domainTag(String email) {
+    final parts = email.split('@');
+    return parts.length > 1 ? '@${parts.last}' : 'MAIL';
+  }
+
   void _showDetail(EmailAccount acc) {
-    bool showPass = false;
-    showFintechBottomSheet(
+    showTechnicalInspectorSheet(
       context: context,
-      title: 'Email Credentials',
-      subtitle: acc.email,
-      child: StatefulBuilder(
-        builder: (ctx, setS) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            FintechGroupedCard(
-              title: 'Account Information',
-              icon: Icons.alternate_email_rounded,
-              children: [
-                DetailRow(
-                  label: 'Email Address',
-                  value: acc.email,
-                  icon: Icons.email_outlined,
-                  textStyle: credentialFont(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  isCopyable: true,
-                ),
-                DetailRow(
-                  label: 'Assigned User',
-                  value: acc.employeeName.isNotEmpty ? acc.employeeName : 'Unassigned',
-                  icon: Icons.person_outline,
-                  isCopyable: acc.employeeName.isNotEmpty,
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Row(
-                    children: [
-                      Icon(Icons.lock_outline_rounded, size: 16, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5)),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Password',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
-                        ),
-                      ),
-                      const Spacer(),
-                      Text(
-                        showPass ? acc.password : '••••••••••••',
-                        style: credentialFont(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        icon: Icon(showPass ? Icons.visibility_off_rounded : Icons.visibility_rounded, size: 18),
-                        onPressed: () => setS(() => showPass = !showPass),
-                      ),
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        icon: const Icon(Icons.copy_rounded, size: 18, color: _emailColor),
-                        tooltip: 'Copy Password (60s auto-clear)',
-                        onPressed: () => copySensitiveToClipboard(ctx, acc.password, 'Password'),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      _delete(acc);
-                    },
-                    icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Colors.red),
-                    label: const Text('Delete', style: TextStyle(color: Colors.red)),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      side: BorderSide(color: Colors.red.withValues(alpha: 0.3)),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      _openForm(acc);
-                    },
-                    icon: const Icon(Icons.edit_outlined, size: 18),
-                    label: const Text('Edit Account'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _emailColor,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-          ],
+      tag: _domainTag(acc.email),
+      title: acc.email,
+      subtitle:
+          acc.employeeName.isNotEmpty ? acc.employeeName : 'Unassigned',
+      rows: [
+        TechnicalSpecRow(
+          label: 'Email',
+          value: acc.email,
+          monospace: true,
+          copyable: false,
         ),
-      ),
+        TechnicalSpecRow(
+          label: 'Assigned User',
+          value: acc.employeeName.isNotEmpty ? acc.employeeName : 'Unassigned',
+          copyable: false,
+        ),
+        if (acc.password.isNotEmpty)
+          TechnicalSecretRow(
+            label: 'Password',
+            secret: acc.password,
+            initiallyRevealed: true,
+            showActions: false,
+          ),
+      ],
+      actions: [
+        TechnicalInspectorAction(
+          label: 'Copy Email',
+          icon: Icons.copy_rounded,
+          onPressed: () {
+            Clipboard.setData(ClipboardData(text: acc.email));
+            Navigator.pop(context);
+            showSnack(context, 'Email copied');
+          },
+        ),
+        if (acc.password.isNotEmpty)
+          TechnicalInspectorAction(
+            label: 'Copy Password',
+            icon: Icons.key_rounded,
+            onPressed: () {
+              Navigator.pop(context);
+              copySensitiveToClipboard(context, acc.password, 'Password');
+            },
+          ),
+        TechnicalInspectorAction(
+          label: 'Edit',
+          icon: Icons.edit_outlined,
+          isPrimary: true,
+          onPressed: () {
+            Navigator.pop(context);
+            _openForm(acc);
+          },
+        ),
+        TechnicalInspectorAction(
+          label: 'Delete',
+          icon: Icons.delete_outline_rounded,
+          isDestructive: true,
+          onPressed: () {
+            Navigator.pop(context);
+            _delete(acc);
+          },
+        ),
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final p = TechnicalPalette.of(context);
+    final shellInset = HomeShellScope.of(context);
+    final isEmbedded = shellInset > 0;
 
     return Scaffold(
-      appBar: FintechAppBar(
-        automaticallyImplyLeading: false,
-        titleSpacing: 20,
-        title: 'Corporate Emails',
-        subtitle: '${_all.length} registered mail accounts',
-        actions: [
-          FintechCircleButton(
-            icon: _showSearch ? Icons.search_off_rounded : Icons.search_rounded,
-            tooltip: 'Search',
-            onPressed: () {
-              setState(() {
-                _showSearch = !_showSearch;
-                if (!_showSearch) {
-                  _search.clear();
-                }
-              });
-            },
-          ),
-        ],
+      appBar: TechnicalAppBar(
+        automaticallyImplyLeading: !isEmbedded,
+        titleSpacing: isEmbedded ? 16 : null,
+        title: 'Corporate emails',
+        subtitle: '${_all.length} registered accounts',
       ),
       body: Column(
         children: [
-          if (_showSearch)
-            SearchBar2(controller: _search, hintText: 'Search email address or employee…'),
+          TechnicalSearchSelectionBar(
+            controller: _search,
+            hint: 'Search email address or employee...',
+            selectionActive: _isSelectionMode,
+            selectedCount: _selectedIds.length,
+            totalCount: _filtered.length,
+            onClearSelection: () => setState(() => _selectedIds.clear()),
+            onDeleteSelected: _bulkDelete,
+            onSelectAll: () {
+              setState(() {
+                _selectedIds.addAll(
+                  _filtered.where((e) => e.id != null).map((e) => e.id!),
+                );
+              });
+            },
+            onDeselectAll: () => setState(() => _selectedIds.clear()),
+          ),
           Expanded(
             child: _loading
                 ? const ShimmerListLoader()
                 : _filtered.isEmpty
                     ? EmptyState(
                         icon: Icons.mail_outline_rounded,
-                        title: _search.text.isEmpty ? 'No Email Accounts' : 'No Results Found',
+                        title: _search.text.isEmpty
+                            ? 'No email accounts'
+                            : 'No results',
                         subtitle: _search.text.isEmpty
-                            ? 'Store corporate email accounts and security credentials safely offline.'
-                            : 'Try searching with different terms.',
+                            ? 'Store corporate email accounts safely offline'
+                            : 'Try searching with different terms',
                       )
-                    : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
+                    : GridView.builder(
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          6,
+                          16,
+                          isEmbedded ? shellInset : 92,
+                        ),
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 8,
+                          mainAxisSpacing: 8,
+                          childAspectRatio: 1.06,
+                        ),
                         itemCount: _filtered.length,
                         itemBuilder: (_, i) {
-                            final acc = _filtered[i];
-                            final isSelected = _selectedIds.contains(acc.id);
-                            return SlideInAndFade(
-                              index: i,
-                              child: Container(
-                                margin: const EdgeInsets.only(bottom: 10),
-                                decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? _emailColor.withValues(alpha: 0.08)
-                                      : AppColors.cardSurface(context),
-                                  borderRadius: BorderRadius.circular(18),
-                                  border: Border.all(
-                                    color: isSelected
-                                        ? _emailColor
-                                        : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
-                                    width: isSelected ? 1.5 : 1,
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
-                                      blurRadius: 8,
-                                      offset: const Offset(0, 2),
-                                    ),
-                                  ],
-                                ),
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(18),
-                                  onTap: () {
-                                    if (_isSelectionMode) {
-                                      _toggleSelection(acc.id!);
-                                    } else {
-                                      _showDetail(acc);
-                                    }
-                                  },
-                                  onLongPress: () => _toggleSelection(acc.id!),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(14),
-                                    child: Row(
-                                      children: [
-                                        if (_isSelectionMode)
-                                          Padding(
-                                            padding: const EdgeInsets.only(right: 12),
-                                            child: Icon(
-                                              isSelected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                                              color: isSelected ? _emailColor : theme.colorScheme.onSurface.withValues(alpha: 0.3),
-                                            ),
-                                          )
-                                        else
-                                          const IconBox(
-                                            icon: Icons.alternate_email_rounded,
-                                            color: _emailColor,
-                                            size: 42,
-                                          ),
-                                        const SizedBox(width: 14),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                acc.email,
-                                                style: credentialFont(
-                                                  fontWeight: FontWeight.w700,
-                                                  fontSize: 14.5,
-                                                ),
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                              const SizedBox(height: 4),
-                                              Row(
-                                                children: [
-                                                  Icon(
-                                                    Icons.person_outline,
-                                                    size: 13,
-                                                    color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
-                                                  ),
-                                                  const SizedBox(width: 4),
-                                                  Expanded(
-                                                    child: Text(
-                                                      acc.employeeName.isNotEmpty ? acc.employeeName : 'Unassigned',
-                                                      style: TextStyle(
-                                                        fontSize: 13,
-                                                        color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                                                        fontWeight: FontWeight.w500,
-                                                      ),
-                                                      overflow: TextOverflow.ellipsis,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        if (!_isSelectionMode) ...[
-                                          IconButton(
-                                            icon: const Icon(Icons.copy_rounded, size: 18),
-                                            color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-                                            tooltip: 'Copy Email',
-                                            onPressed: () {
-                                              Clipboard.setData(ClipboardData(text: acc.email));
-                                              showSnack(context, 'Email copied');
-                                            },
-                                          ),
-                                          IconButton(
-                                            icon: const Icon(Icons.key_rounded, size: 18, color: _emailColor),
-                                            tooltip: 'Copy Password (60s auto-clear)',
-                                            onPressed: () => copySensitiveToClipboard(context, acc.password, 'Password'),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
+                          final acc = _filtered[i];
+                          final isSelected = _selectedIds.contains(acc.id);
+                          final localPart = acc.email.split('@').first;
+                          return SlideInAndFade(
+                            index: i,
+                            child: TechnicalGridCard(
+                              tag: _domainTag(acc.email),
+                              title: localPart,
+                              spec: acc.email,
+                              footer: acc.employeeName.isNotEmpty
+                                  ? acc.employeeName
+                                  : 'Unassigned',
+                              footerTrailing: (!_isSelectionMode &&
+                                      acc.password.isNotEmpty)
+                                  ? GestureDetector(
+                                      onTap: () => copySensitiveToClipboard(
+                                        context,
+                                        acc.password,
+                                        'Password',
+                                      ),
+                                      child: Icon(
+                                        Icons.key_rounded,
+                                        size: 14,
+                                        color: p.textMuted,
+                                      ),
+                                    )
+                                  : null,
+                              selected: isSelected,
+                              selectionMode: _isSelectionMode,
+                              onTap: _isSelectionMode
+                                  ? () => _toggleSelection(acc.id!)
+                                  : () => _showDetail(acc),
+                              onLongPress: () => _toggleSelection(acc.id!),
+                            ),
+                          );
+                        },
+                      ),
           ),
         ],
       ),
-      floatingActionButton: _isSelectionMode
-          ? null
-          : Padding(
-              padding: const EdgeInsets.only(bottom: 80),
-              child: FintechFab(
+      floatingActionButton: (!isEmbedded && !_isSelectionMode)
+          ? SmoothExitFab(
+              child: TechnicalFab(
                 onPressed: () => _openForm(),
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? const Color(0xFF38BDF8)
-                    : const Color(0xFF0284C7),
-                tooltip: 'Add Account',
+                tooltip: 'Add email account',
               ),
-            ),
-      bottomNavigationBar: _isSelectionMode
-          ? SelectionBottomBar(
-              selectedCount: _selectedIds.length,
-              totalCount: _filtered.length,
-              onSelectAll: () {
-                setState(() {
-                  _selectedIds.addAll(_filtered.where((e) => e.id != null).map((e) => e.id!));
-                });
-              },
-              onDeselectAll: () => setState(() => _selectedIds.clear()),
-              onClose: () => setState(() => _selectedIds.clear()),
-              onDelete: _bulkDelete,
             )
           : null,
     );

@@ -1,6 +1,6 @@
 // lib/screens/network_tools/unit_converter_screen.dart
 import 'dart:math';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import '../../widgets/common_widgets.dart';
 import '../../theme/app_theme.dart';
@@ -208,40 +208,12 @@ class _UnitConverterScreenState extends State<UnitConverterScreen> {
     }
 
     return Scaffold(
-      appBar: const FintechAppBar(
+      appBar: const TechnicalAppBar(
         title: 'IT & Network Unit Converter',
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
-          SegmentedButton<ConverterCategory>(
-            segments: const [
-              ButtonSegment(
-                value: ConverterCategory.dataTransfer,
-                label: Text('Speed'),
-                icon: Icon(Icons.speed_rounded),
-              ),
-              ButtonSegment(
-                value: ConverterCategory.storage,
-                label: Text('Storage'),
-                icon: Icon(Icons.sd_storage_rounded),
-              ),
-              ButtonSegment(
-                value: ConverterCategory.powerDbm,
-                label: Text('RF Power'),
-                icon: Icon(Icons.wifi_tethering_rounded),
-              ),
-            ],
-            selected: {_category},
-            onSelectionChanged: (val) {
-              AppHaptics.tap(context, HapticStrength.selection);
-              setState(() {
-                _category = val.first;
-                _updateUnitsForCategory();
-              });
-            },
-          ),
-          const SizedBox(height: 24),
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -258,8 +230,8 @@ class _UnitConverterScreenState extends State<UnitConverterScreen> {
                   'INPUT VALUE',
                   style: TextStyle(
                     fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.8,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0,
                     color: cs.onSurface.withValues(alpha: 0.6),
                   ),
                 ),
@@ -281,11 +253,11 @@ class _UnitConverterScreenState extends State<UnitConverterScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       flex: 2,
-                      child: FintechDropdown<String>(
+                      child: TechnicalDropdown<String>(
                         value: _fromUnit,
                         contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
                         items: _currentUnits
-                            .map((u) => DropdownMenuItem(value: u, child: Text(u, style: const TextStyle(fontWeight: FontWeight.w700))))
+                            .map((u) => DropdownMenuItem(value: u, child: Text(u, style: const TextStyle(fontWeight: FontWeight.w500))))
                             .toList(),
                         onChanged: (val) {
                           if (val != null) {
@@ -316,17 +288,17 @@ class _UnitConverterScreenState extends State<UnitConverterScreen> {
                   'TARGET UNIT',
                   style: TextStyle(
                     fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.8,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0,
                     color: cs.onSurface.withValues(alpha: 0.6),
                   ),
                 ),
                 const SizedBox(height: 8),
-                FintechDropdown<String>(
+                TechnicalDropdown<String>(
                   value: _toUnit,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   items: _currentUnits
-                      .map((u) => DropdownMenuItem(value: u, child: Text(u, style: const TextStyle(fontWeight: FontWeight.w700))))
+                      .map((u) => DropdownMenuItem(value: u, child: Text(u, style: const TextStyle(fontWeight: FontWeight.w500))))
                       .toList(),
                   onChanged: (val) {
                     if (val != null) {
@@ -338,8 +310,7 @@ class _UnitConverterScreenState extends State<UnitConverterScreen> {
             ),
           ),
           const SizedBox(height: 20),
-          FintechHeroCard(
-            accentColor: cs.primary,
+          TechnicalSectionCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -351,7 +322,7 @@ class _UnitConverterScreenState extends State<UnitConverterScreen> {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
-                        letterSpacing: 0.6,
+                        letterSpacing: 0,
                         color: cs.primary,
                       ),
                     ),
@@ -371,7 +342,7 @@ class _UnitConverterScreenState extends State<UnitConverterScreen> {
                   '$resultText $_toUnit',
                   style: TextStyle(
                     fontSize: 26,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     color: cs.onSurface,
                     letterSpacing: -0.5,
                   ),
@@ -385,6 +356,22 @@ class _UnitConverterScreenState extends State<UnitConverterScreen> {
             ),
           ),
         ],
+      ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+          child: TechnicalBottomSlotBar(
+            labels: const ['Speed', 'Storage', 'RF Power'],
+            selectedIndex: _category.index,
+            onChanged: (i) {
+              setState(() {
+                _category = ConverterCategory.values[i];
+                _updateUnitsForCategory();
+              });
+            },
+          ),
+        ),
       ),
     );
   }

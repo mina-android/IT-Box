@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -35,7 +35,7 @@ class NotificationService {
       LinuxInitializationSettings? linuxInit;
 
       if (Platform.isAndroid) {
-        androidInit = const AndroidInitializationSettings('@drawable/ic_stat_mono');
+        androidInit = const AndroidInitializationSettings('ic_stat_mono');
       } else if (Platform.isLinux) {
         linuxInit = const LinuxInitializationSettings(defaultActionName: 'Open');
       }
@@ -124,6 +124,8 @@ class NotificationService {
         channelDescription: 'Notifications for borrowed devices passing their due date',
         importance: Importance.high,
         priority: Priority.high,
+        icon: 'ic_stat_mono',
+        color: Color(0xFF141415),
       );
 
       final dateFormatted = '${dueDate.year}-${dueDate.month.toString().padLeft(2, '0')}-${dueDate.day.toString().padLeft(2, '0')}';
@@ -259,6 +261,8 @@ class NotificationService {
       channelDescription: 'Scheduled reminders to log IT support tickets',
       importance: Importance.high,
       priority: Priority.high,
+      icon: 'ic_stat_mono',
+      color: Color(0xFF141415),
     );
 
     final scheduledIds = <String>[];

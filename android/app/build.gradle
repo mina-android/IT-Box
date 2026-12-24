@@ -11,8 +11,8 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "com.ma.itbox"
-    compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    compileSdk = 37
+    ndkVersion = "30.0.15729638"
 
     compileOptions {
         coreLibraryDesugaringEnabled = true
@@ -65,6 +65,7 @@ android {
 
 dependencies {
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
+    implementation 'androidx.biometric:biometric:1.1.0'
 }
 
 flutter {

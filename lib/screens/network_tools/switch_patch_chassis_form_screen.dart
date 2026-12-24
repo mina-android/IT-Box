@@ -1,5 +1,5 @@
 // lib/screens/network_tools/switch_patch_chassis_form_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../utils/haptics.dart';
 import '../../widgets/common_widgets.dart';
 import 'switch_patch_matrix_screen.dart';
@@ -75,7 +75,7 @@ class _SwitchPatchChassisFormScreenState extends State<SwitchPatchChassisFormScr
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: FintechAppBar(
+      appBar: TechnicalAppBar(
         title: isEdit ? 'Edit Chassis' : 'Add Switch / Patch Panel',
         subtitle: isEdit ? 'Update hardware chassis configuration' : 'Configure rack bay or switch ports',
       ),
@@ -90,8 +90,8 @@ class _SwitchPatchChassisFormScreenState extends State<SwitchPatchChassisFormScr
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(18, 12, 18, 40),
               children: [
-                const SectionLabel('CHASSIS HARDWARE SPECIFICATION'),
-                FintechGroupedCard(
+                const SectionLabel('Chassis hardware specification'),
+                TechnicalSectionCard(
                   children: [
                     AppTextField(
                       controller: _nameCtrl,
@@ -103,7 +103,7 @@ class _SwitchPatchChassisFormScreenState extends State<SwitchPatchChassisFormScr
                       validator: (v) => v == null || v.trim().isEmpty ? 'Unit name is required' : null,
                     ),
                     const SizedBox(height: 14),
-                    FintechDropdown<String>(
+                    TechnicalDropdown<String>(
                       labelText: 'Chassis Type',
                       prefixIcon: const Icon(Icons.category_rounded, size: 20),
                       value: _selectedType,
@@ -118,7 +118,7 @@ class _SwitchPatchChassisFormScreenState extends State<SwitchPatchChassisFormScr
                       },
                     ),
                     const SizedBox(height: 14),
-                    FintechDropdown<int>(
+                    TechnicalDropdown<int>(
                       labelText: 'Total Available Ports',
                       prefixIcon: const Icon(Icons.grid_view_rounded, size: 20),
                       value: _selectedPorts,
@@ -138,8 +138,8 @@ class _SwitchPatchChassisFormScreenState extends State<SwitchPatchChassisFormScr
                   ],
                 ),
                 const SizedBox(height: 20),
-                const SectionLabel('RACK & LOCATION DETAILS'),
-                FintechGroupedCard(
+                const SectionLabel('Rack & location details'),
+                TechnicalSectionCard(
                   children: [
                     AppTextField(
                       controller: _locationCtrl,
@@ -157,7 +157,7 @@ class _SwitchPatchChassisFormScreenState extends State<SwitchPatchChassisFormScr
                   icon: const Icon(Icons.check_rounded, size: 20),
                   label: Text(
                     isEdit ? 'Save Changes' : 'Create Unit',
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                    style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 16),
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: theme.colorScheme.primary,

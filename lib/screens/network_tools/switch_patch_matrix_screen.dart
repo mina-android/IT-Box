@@ -1,8 +1,9 @@
 // lib/screens/network_tools/switch_patch_matrix_screen.dart
 import 'dart:convert';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../database/database_helper.dart';
+import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
 import 'switch_patch_chassis_form_screen.dart';
 import 'switch_patch_port_form_screen.dart';
@@ -49,6 +50,9 @@ class SwitchPatchMatrixScreen extends StatefulWidget {
 }
 
 class _SwitchPatchMatrixScreenState extends State<SwitchPatchMatrixScreen> {
+  static final Map<String, List<PatchPanelChassis>> _chassisCache = {};
+  static final Map<String, List<Map<String, dynamic>>> _portsCache = {};
+
   final DatabaseHelper _db = DatabaseHelper();
   String get _prefKey => DatabaseHelper.scopedSwitchChassisKey();
 
@@ -60,11 +64,22 @@ class _SwitchPatchMatrixScreenState extends State<SwitchPatchMatrixScreen> {
   @override
   void initState() {
     super.initState();
+    final cachedChassis = _chassisCache[_prefKey];
+    if (cachedChassis != null) {
+      _chassisList = cachedChassis;
+      _selectedChassis = cachedChassis.isNotEmpty ? cachedChassis.first : null;
+      if (_selectedChassis != null) {
+        _ports = _portsCache['${_prefKey}_${_selectedChassis!.id}'] ?? [];
+      }
+      _loading = false;
+    }
     _loadUnits();
   }
 
   Future<void> _loadUnits() async {
-    setState(() => _loading = true);
+    if (_chassisList.isEmpty && _chassisCache[_prefKey] == null) {
+      setState(() => _loading = true);
+    }
     final prefs = await SharedPreferences.getInstance();
     final rawJson = prefs.getString(_prefKey);
 
@@ -77,7 +92,6 @@ class _SwitchPatchMatrixScreenState extends State<SwitchPatchMatrixScreen> {
         _chassisList = [];
       }
     } else {
-      // Fresh install: initialize with default standard units
       _chassisList = [
         PatchPanelChassis(
           id: 1,
@@ -99,18 +113,18 @@ class _SwitchPatchMatrixScreenState extends State<SwitchPatchMatrixScreen> {
 
     if (_chassisList.isNotEmpty) {
       _selectedChassis ??= _chassisList.first;
-      // Verify currently selected chassis still exists
       if (!_chassisList.any((c) => c.id == _selectedChassis?.id)) {
         _selectedChassis = _chassisList.first;
       }
-
       if (_selectedChassis != null) {
         _ports = await _db.getSwitchPatchPorts(_selectedChassis!.id);
+        _portsCache['${_prefKey}_${_selectedChassis!.id}'] = _ports;
       }
     } else {
       _selectedChassis = null;
       _ports = [];
     }
+    _chassisCache[_prefKey] = _chassisList;
 
     if (mounted) {
       setState(() => _loading = false);
@@ -118,6 +132,7 @@ class _SwitchPatchMatrixScreenState extends State<SwitchPatchMatrixScreen> {
   }
 
   Future<void> _saveChassisList() async {
+    _chassisCache[_prefKey] = _chassisList;
     final prefs = await SharedPreferences.getInstance();
     final encoded = jsonEncode(_chassisList.map((e) => e.toJson()).toList());
     await prefs.setString(_prefKey, encoded);
@@ -145,7 +160,6 @@ class _SwitchPatchMatrixScreenState extends State<SwitchPatchMatrixScreen> {
         _chassisList.add(result);
         _selectedChassis = result;
       } else {
-        // C9: Clean up any ports that exceed the updated totalPorts
         final existingPorts = await _db.getSwitchPatchPorts(result.id);
         for (final p in existingPorts) {
           final pNum = p['port_number'] as int? ?? 0;
@@ -172,13 +186,17 @@ class _SwitchPatchMatrixScreenState extends State<SwitchPatchMatrixScreen> {
       message: 'Delete "${chassis.name}" and all associated port mappings?',
       confirmText: 'Delete',
     );
-    if (!ok || !mounted) return;
+    if (!ok || !mounted) {
+      return;
+    }
 
     await _db.deleteSwitchPatchPortsForSwitch(chassis.id);
     _chassisList.removeWhere((c) => c.id == chassis.id);
     await _saveChassisList();
 
-    if (!mounted) return;
+    if (!mounted) {
+      return;
+    }
 
     if (_chassisList.isNotEmpty) {
       _selectedChassis = _chassisList.first;
@@ -190,6 +208,40 @@ class _SwitchPatchMatrixScreenState extends State<SwitchPatchMatrixScreen> {
     if (mounted) {
       setState(() {});
     }
+  }
+
+  void _showChassisInspector(PatchPanelChassis chassis) {
+    showTechnicalInspectorSheet(
+      context: context,
+      tag: '${chassis.totalPorts}-PORT',
+      title: chassis.name,
+      subtitle: chassis.location.isNotEmpty ? chassis.location : chassis.type,
+      rows: [
+        TechnicalSpecRow(label: 'Type', value: chassis.type),
+        TechnicalSpecRow(label: 'Total Ports', value: '${chassis.totalPorts}', monospace: true),
+        TechnicalSpecRow(label: 'Location', value: chassis.location),
+      ],
+      actions: [
+        TechnicalInspectorAction(
+          label: 'Edit Unit',
+          icon: Icons.edit_outlined,
+          isPrimary: true,
+          onPressed: () {
+            Navigator.pop(context);
+            _showAddOrEditChassisDialog(chassis);
+          },
+        ),
+        TechnicalInspectorAction(
+          label: 'Delete Unit',
+          icon: Icons.delete_outline_rounded,
+          isDestructive: true,
+          onPressed: () {
+            Navigator.pop(context);
+            _deleteChassis(chassis);
+          },
+        ),
+      ],
+    );
   }
 
   Future<void> _configurePort(int portNum) async {
@@ -221,53 +273,55 @@ class _SwitchPatchMatrixScreenState extends State<SwitchPatchMatrixScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
+    final p = TechnicalPalette.of(context);
 
     if (_loading) {
       return const Scaffold(
-        appBar: FintechAppBar(
-          title: 'Switch & Patch Matrix',
+        appBar: TechnicalAppBar(
+          title: 'Patch matrix',
           subtitle: 'Loading chassis & port mappings...',
         ),
         body: ShimmerListLoader(),
       );
     }
 
-    final activePortsCount = _ports.where((p) => p['status'] == 'Active').length;
+    final activePortsCount =
+        _ports.where((pt) => pt['status'] == 'Active').length;
+    final downPortsCount = _ports.where((pt) => pt['status'] == 'Down').length;
+    final disabledPortsCount =
+        _ports.where((pt) => pt['status'] == 'Disabled').length;
     final totalPorts = _selectedChassis?.totalPorts ?? 24;
-    final double rawRatio = totalPorts > 0 ? (activePortsCount / totalPorts) : 0.0;
-    final double progressValue = rawRatio.clamp(0.0, 1.0);
-    final percentUtilized = (progressValue * 100).round();
+    final availablePorts = (totalPorts - _ports.length).clamp(0, totalPorts);
+    final percentUtilized =
+        totalPorts > 0 ? ((activePortsCount / totalPorts) * 100).round() : 0;
 
     return Scaffold(
-      appBar: FintechAppBar(
-        title: 'Switch & Patch Matrix',
+      appBar: TechnicalAppBar(
+        title: 'Patch matrix',
         subtitle: _selectedChassis != null
-            ? '${_selectedChassis!.name} • ${_selectedChassis!.totalPorts} Ports'
-            : 'Port mapping & patch bay management',
+            ? '${_selectedChassis!.name} · ${_selectedChassis!.totalPorts} ports'
+            : 'Port mapping & patch bay',
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 92),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Horizontal Unit Selector Carousel
-            const Text(
-              'SELECT CHASSIS / PATCH BAY',
+            Text(
+              'Chassis & patch bays',
               style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.8,
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: p.textMuted,
               ),
             ),
             const SizedBox(height: 8),
             SizedBox(
-              height: 74,
+              height: 68,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: _chassisList.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
                 itemBuilder: (ctx, i) {
                   final c = _chassisList[i];
                   final isSel = c.id == _selectedChassis?.id;
@@ -275,21 +329,19 @@ class _SwitchPatchMatrixScreenState extends State<SwitchPatchMatrixScreen> {
 
                   return InkWell(
                     onTap: () => _selectChassis(c),
-                    borderRadius: BorderRadius.circular(16),
+                    onLongPress: () => _showChassisInspector(c),
+                    borderRadius: BorderRadius.circular(12),
                     child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
+                      duration: kTechnicalFast,
+                      curve: kTechnicalCurve,
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 10),
+                          horizontal: 12, vertical: 10),
                       decoration: BoxDecoration(
-                        color: isSel
-                            ? cs.primaryContainer.withValues(alpha: 0.5)
-                            : cs.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(16),
+                        color: isSel ? p.primaryFill : p.card,
+                        borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: isSel
-                              ? cs.primary
-                              : cs.outlineVariant.withValues(alpha: 0.2),
-                          width: isSel ? 1.8 : 1,
+                          color: isSel ? p.primaryFill : p.hairline,
+                          width: 1,
                         ),
                       ),
                       child: Row(
@@ -297,10 +349,10 @@ class _SwitchPatchMatrixScreenState extends State<SwitchPatchMatrixScreen> {
                         children: [
                           Icon(
                             isSwitch
-                                ? Icons.hub_rounded
-                                : Icons.settings_input_component_rounded,
-                            color: isSel ? cs.primary : cs.onSurfaceVariant,
-                            size: 26,
+                                ? Icons.hub_outlined
+                                : Icons.settings_input_component_outlined,
+                            color: isSel ? p.primaryOnFill : p.textSecondary,
+                            size: 20,
                           ),
                           const SizedBox(width: 10),
                           Column(
@@ -310,61 +362,23 @@ class _SwitchPatchMatrixScreenState extends State<SwitchPatchMatrixScreen> {
                               Text(
                                 c.name,
                                 style: TextStyle(
-                                  fontWeight:
-                                      isSel ? FontWeight.w800 : FontWeight.w600,
+                                  fontWeight: FontWeight.w500,
                                   fontSize: 13,
-                                  color: isSel ? cs.primary : cs.onSurface,
+                                  color: isSel ? p.primaryOnFill : p.textPrimary,
                                 ),
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                '${c.type} • ${c.totalPorts} Ports',
-                                style: TextStyle(
+                                '${c.type} · ${c.totalPorts}p',
+                                style: credentialFont(
                                   fontSize: 11,
-                                  color: cs.onSurface.withValues(alpha: 0.55),
+                                  color: isSel
+                                      ? p.primaryOnFill.withValues(alpha: 0.72)
+                                      : p.textMuted,
                                 ),
                               ),
                             ],
                           ),
-                          if (isSel) ...[
-                            const SizedBox(width: 10),
-                            PopupMenuButton<String>(
-                              icon: const Icon(Icons.more_vert_rounded, size: 18),
-                              padding: EdgeInsets.zero,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                              onSelected: (val) {
-                                if (val == 'edit') {
-                                  _showAddOrEditChassisDialog(c);
-                                } else if (val == 'delete') {
-                                  _deleteChassis(c);
-                                }
-                              },
-                              itemBuilder: (ctx) => [
-                                const PopupMenuItem(
-                                  value: 'edit',
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.edit_outlined, size: 18),
-                                      SizedBox(width: 8),
-                                      Text('Edit Unit'),
-                                    ],
-                                  ),
-                                ),
-                                const PopupMenuItem(
-                                  value: 'delete',
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.delete_outline,
-                                          size: 18, color: Colors.red),
-                                      SizedBox(width: 8),
-                                      Text('Delete Unit',
-                                          style: TextStyle(color: Colors.red)),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
                         ],
                       ),
                     ),
@@ -372,24 +386,16 @@ class _SwitchPatchMatrixScreenState extends State<SwitchPatchMatrixScreen> {
                 },
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
 
             if (_selectedChassis != null) ...[
-              // Chassis Port Grid Container
               Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0F172A),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.blueGrey.shade800, width: 2),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.4),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
+                  color: const Color(0xFF111315),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: p.hairlineStrong, width: 1),
                 ),
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -404,9 +410,8 @@ class _SwitchPatchMatrixScreenState extends State<SwitchPatchMatrixScreen> {
                                 _selectedChassis!.name,
                                 style: const TextStyle(
                                   color: Colors.white,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 15,
-                                  letterSpacing: -0.2,
+                                  fontWeight: FontWeight.w500,
+                                  fontSize: 14.5,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -415,8 +420,8 @@ class _SwitchPatchMatrixScreenState extends State<SwitchPatchMatrixScreen> {
                                 Text(
                                   _selectedChassis!.location,
                                   style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.6),
-                                    fontSize: 11,
+                                    color: Colors.white.withValues(alpha: 0.55),
+                                    fontSize: 11.5,
                                   ),
                                 ),
                             ],
@@ -424,27 +429,29 @@ class _SwitchPatchMatrixScreenState extends State<SwitchPatchMatrixScreen> {
                         ),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
+                              horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
-                            color: Colors.greenAccent.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(8),
+                            color: Colors.white.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(6),
                             border: Border.all(
-                                color: Colors.greenAccent.withValues(alpha: 0.4)),
+                              color: Colors.white.withValues(alpha: 0.16),
+                            ),
                           ),
                           child: Text(
-                            '${_selectedChassis!.totalPorts}-PORT ${_selectedChassis!.type.toUpperCase()}',
-                            style: const TextStyle(
-                              color: Colors.greenAccent,
+                            '${_selectedChassis!.totalPorts}P ${_selectedChassis!.type.toUpperCase()}',
+                            style: credentialFont(
+                              color: Colors.white,
                               fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const Divider(color: Colors.blueGrey, height: 24),
-
-                    // Chassis Port Bay (edge-to-edge for < 24 ports, scrollable for >= 24)
+                    Divider(
+                      color: Colors.white.withValues(alpha: 0.12),
+                      height: 22,
+                    ),
                     Builder(
                       builder: (context) {
                         final expand = _selectedChassis!.totalPorts < 24;
@@ -454,12 +461,14 @@ class _SwitchPatchMatrixScreenState extends State<SwitchPatchMatrixScreen> {
                               : CrossAxisAlignment.start,
                           children: [
                             _buildPortRow(
+                              p,
                               1,
                               (_selectedChassis!.totalPorts / 2).ceil(),
                               expand: expand,
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 10),
                             _buildPortRow(
+                              p,
                               (_selectedChassis!.totalPorts / 2).ceil() + 1,
                               _selectedChassis!.totalPorts,
                               expand: expand,
@@ -472,103 +481,55 @@ class _SwitchPatchMatrixScreenState extends State<SwitchPatchMatrixScreen> {
                         }
                         return SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
-                          child: IntrinsicWidth(
-                            child: portRows,
-                          ),
+                          child: IntrinsicWidth(child: portRows),
                         );
                       },
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 14),
 
-              // Utilization & Health Card
-              FintechGroupedCard(
-                title: 'Chassis Telemetry & Port Utilization',
+              TechnicalSectionCard(
+                title: 'Port utilization',
+                trailing: Text(
+                  '$percentUtilized%',
+                  style: credentialFont(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                    color: p.textPrimary,
+                  ),
+                ),
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              '$activePortsCount / $totalPorts Ports Active',
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w800, fontSize: 13.5),
-                            ),
-                            Text(
-                              '$percentUtilized% Utilized',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 13,
-                                color: percentUtilized > 85
-                                    ? Colors.amber
-                                    : cs.primary,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
-                          child: LinearProgressIndicator(
-                            value: progressValue,
-                            minHeight: 8,
-                            backgroundColor: cs.outlineVariant.withValues(alpha: 0.2),
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              percentUtilized > 85 ? Colors.amber : cs.primary,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceAround,
-                          children: [
-                            _statBadge('Active', activePortsCount, Colors.greenAccent),
-                            _statBadge(
-                              'Down',
-                              _ports.where((p) => p['status'] == 'Down').length,
-                              Colors.amberAccent,
-                            ),
-                            _statBadge(
-                              'Disabled',
-                              _ports.where((p) => p['status'] == 'Disabled').length,
-                              Colors.redAccent,
-                            ),
-                            _statBadge(
-                              'Available',
-                              (totalPorts - _ports.length).clamp(0, totalPorts),
-                              Colors.grey,
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
+                  TechnicalCapacityBar(
+                    value: activePortsCount,
+                    total: totalPorts,
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _statBadge(p, 'Active', activePortsCount, p.positive),
+                      _statBadge(p, 'Down', downPortsCount, p.caution),
+                      _statBadge(p, 'Disabled', disabledPortsCount, p.negative),
+                      _statBadge(p, 'Open', availablePorts, p.textMuted),
+                    ],
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
 
-              // Port Status Legend
-              FintechGroupedCard(
-                title: 'Port LED Status Legend',
+              TechnicalSectionCard(
+                title: 'LED legend',
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 12),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        _legendItem(Colors.greenAccent, 'Active (Up)'),
-                        _legendItem(Colors.amberAccent, 'Down / Idle'),
-                        _legendItem(Colors.redAccent, 'Disabled'),
-                        _legendItem(Colors.blueGrey, 'Unconfigured'),
-                      ],
-                    ),
+                  Wrap(
+                    spacing: 14,
+                    runSpacing: 8,
+                    children: [
+                      _legendItem(p, p.positive, 'Active'),
+                      _legendItem(p, p.caution, 'Down / Idle'),
+                      _legendItem(p, p.negative, 'Disabled'),
+                      _legendItem(p, p.barMuted, 'Unconfigured'),
+                    ],
                   ),
                 ],
               ),
@@ -577,94 +538,111 @@ class _SwitchPatchMatrixScreenState extends State<SwitchPatchMatrixScreen> {
         ),
       ),
       floatingActionButton: SmoothExitFab(
-        child: FintechFab(
+        child: TechnicalFab(
           onPressed: () => _showAddOrEditChassisDialog(),
-          tooltip: 'Add Switch or Patch Panel',
-          icon: Icons.add_rounded,
+          tooltip: 'Add switch or patch panel',
         ),
       ),
     );
   }
 
-  Widget _statBadge(String label, int count, Color color) {
+  Widget _statBadge(TechnicalPalette p, String label, int count, Color dot) {
     return Column(
       children: [
-        Text(
-          '$count',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-            color: color,
-          ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 5),
+            Text(
+              '$count',
+              style: credentialFont(
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+                color: p.textPrimary,
+              ),
+            ),
+          ],
         ),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-        ),
+        const SizedBox(height: 2),
+        Text(label, style: TextStyle(fontSize: 11, color: p.textMuted)),
       ],
     );
   }
 
-  Widget _buildPortRow(int start, int end, {bool expand = false}) {
-    if (start > end) return const SizedBox();
+  Widget _buildPortRow(
+    TechnicalPalette p,
+    int start,
+    int end, {
+    bool expand = false,
+  }) {
+    if (start > end) {
+      return const SizedBox.shrink();
+    }
     final items = List.generate(end - start + 1, (index) {
       final portNum = start + index;
       final conf = _ports.firstWhere(
-        (p) => p['port_number'] == portNum,
+        (pt) => pt['port_number'] == portNum,
         orElse: () => {},
       );
 
-      Color ledColor = Colors.blueGrey.shade700;
+      Color ledColor = const Color(0xFF475569);
       if (conf.isNotEmpty) {
-        if (conf['status'] == 'Active') ledColor = Colors.greenAccent;
-        if (conf['status'] == 'Down') ledColor = Colors.amberAccent;
-        if (conf['status'] == 'Disabled') ledColor = Colors.redAccent;
+        if (conf['status'] == 'Active') {
+          ledColor = p.positive;
+        } else if (conf['status'] == 'Down') {
+          ledColor = p.caution;
+        } else if (conf['status'] == 'Disabled') {
+          ledColor = p.negative;
+        }
       }
 
       final portWidget = Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2.5),
         child: InkWell(
           onTap: () => _configurePort(portNum),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(7),
           child: Container(
             width: expand ? null : 32,
             padding: const EdgeInsets.symmetric(vertical: 6),
             decoration: BoxDecoration(
-              color: const Color(0xFF1E293B),
-              borderRadius: BorderRadius.circular(8),
+              color: const Color(0xFF1A1D21),
+              borderRadius: BorderRadius.circular(7),
               border: Border.all(
                 color: conf.isNotEmpty
-                    ? ledColor.withValues(alpha: 0.5)
-                    : Colors.blueGrey.shade800,
-                width: 1.2,
+                    ? ledColor.withValues(alpha: 0.55)
+                    : Colors.white.withValues(alpha: 0.08),
+                width: 1,
               ),
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Container(
-                  width: 7,
-                  height: 7,
+                  width: 6,
+                  height: 6,
                   decoration: BoxDecoration(
                     color: ledColor,
                     shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: ledColor.withValues(alpha: 0.7),
-                        blurRadius: 4,
-                      ),
-                    ],
                   ),
                 ),
                 const SizedBox(height: 5),
-                const Icon(Icons.usb_rounded, size: 15, color: Colors.blueGrey),
+                Icon(
+                  Icons.settings_ethernet_rounded,
+                  size: 13,
+                  color: Colors.white.withValues(alpha: 0.45),
+                ),
                 const SizedBox(height: 3),
                 Text(
                   '$portNum',
-                  style: const TextStyle(
+                  style: credentialFont(
                     fontSize: 9.5,
                     color: Colors.white,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
@@ -682,26 +660,17 @@ class _SwitchPatchMatrixScreenState extends State<SwitchPatchMatrixScreen> {
     );
   }
 
-  Widget _legendItem(Color color, String label) {
+  Widget _legendItem(TechnicalPalette p, Color color, String label) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(color: color.withValues(alpha: 0.6), blurRadius: 4)
-            ],
-          ),
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 6),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-        ),
+        Text(label, style: TextStyle(fontSize: 11.5, color: p.textSecondary)),
       ],
     );
   }

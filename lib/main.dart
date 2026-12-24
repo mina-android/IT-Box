@@ -1,7 +1,6 @@
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:dynamic_color/dynamic_color.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:quick_actions/quick_actions.dart';
 import 'services/theme_service.dart';
@@ -11,8 +10,12 @@ import 'services/notification_service.dart';
 import 'services/ticket_reminder_service.dart';
 import 'services/auto_backup_service.dart';
 import 'services/workmanager_service.dart';
+import 'services/app_lock_service.dart';
+import 'services/custody_pdf_service.dart';
+import 'utils/haptics.dart';
 import 'database/database_helper.dart';
 import 'theme/app_theme.dart';
+import 'screens/app_lock_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/onboarding/onboarding_screen.dart';
 import 'screens/network_tools/network_scanner_screen.dart';
@@ -24,6 +27,39 @@ import 'screens/logs/log_form_screen.dart';
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 String? pendingQuickAction;
 String? pendingNotificationPayload;
+
+/// Globally detaches text focus whenever routes/sheets/dialogs open or close so
+/// dismissing a modal never restores focus to a search bar and pops the keyboard open.
+class UnfocusNavigatorObserver extends NavigatorObserver {
+  void _unfocus() {
+    FocusManager.instance.primaryFocus?.unfocus();
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    super.didPush(route, previousRoute);
+    _unfocus();
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    super.didPop(route, previousRoute);
+    _unfocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _unfocus());
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    super.didReplace(newRoute: newRoute, oldRoute: oldRoute);
+    _unfocus();
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    super.didRemove(route, previousRoute);
+    _unfocus();
+  }
+}
 
 void handleNotificationPayload(String? payload) {
   if (payload == null || payload.isEmpty) {
@@ -91,10 +127,16 @@ void main() async {
     CompanyService().load(),
     CurrencyService().load(),
     TicketReminderService().load(),
+    AppLockService().load(),
+    AppHaptics.load(),
+    CustodyPdfService.loadDefaultAgreementText(),
     NotificationService().init(onNotificationTap: handleNotificationPayload),
     WorkmanagerService.initialize(),
   ]);
   await DatabaseHelper().init();
+  // Match Expensy startup pattern: preload all 23 table snapshots before runApp()
+  // so every screen, tab, and tool opens synchronously on frame 1 with 0ms wait.
+  await DatabaseHelper().warmCache();
 
   _cleanupOldTempFiles();
   AutoBackupService.runCatchUpIfNeeded();
@@ -134,13 +176,34 @@ class ITBoxApp extends StatefulWidget {
   State<ITBoxApp> createState() => _ITBoxAppState();
 }
 
+/// Global back-button / swipe-back interceptor registered before [MaterialApp]
+/// mounts so the first back gesture while the soft keyboard is open ALWAYS
+/// dismisses the keyboard instead of popping the current page, modal, or tab.
+class _KeyboardDismissBackObserver with WidgetsBindingObserver {
+  @override
+  Future<bool> didPopRoute() async {
+    final views = WidgetsBinding.instance.platformDispatcher.views;
+    final keyboardOpen = views.any((v) => v.viewInsets.bottom > 0);
+    if (keyboardOpen) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      await SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+      return true;
+    }
+    return false;
+  }
+}
+
 class _ITBoxAppState extends State<ITBoxApp> {
   final ThemeService _theme = ThemeService();
+  final _KeyboardDismissBackObserver _keyboardBackObserver =
+      _KeyboardDismissBackObserver();
   bool _onboarded = CompanyService().onboarded;
 
   @override
   void initState() {
     super.initState();
+    // Register before MaterialApp creates WidgetsApp so we intercept back first.
+    WidgetsBinding.instance.addObserver(_keyboardBackObserver);
     _theme.addListener(_rebuild);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (pendingQuickAction != null) {
@@ -158,6 +221,7 @@ class _ITBoxAppState extends State<ITBoxApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(_keyboardBackObserver);
     _theme.removeListener(_rebuild);
     super.dispose();
   }
@@ -168,39 +232,34 @@ class _ITBoxAppState extends State<ITBoxApp> {
 
   @override
   Widget build(BuildContext context) {
-    return DynamicColorBuilder(
-      builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
-        final usesDynamic = _theme.dynamicColorEnabled;
-
-        return MaterialApp(
-          navigatorKey: navigatorKey,
-          title: 'IT Box',
-          debugShowCheckedModeBanner: false,
-          theme: buildTheme(
-            seed: _theme.themeSeed,
-            dark: false,
-            amoled: false,
-            appFont: _theme.appFont,
-            dynamicScheme: usesDynamic ? lightDynamic : null,
-          ),
-          darkTheme: buildTheme(
-            seed: _theme.themeSeed,
-            dark: true,
-            amoled: _theme.amoledSurfaces,
-            appFont: _theme.appFont,
-            dynamicScheme: usesDynamic ? darkDynamic : null,
-          ),
-          themeMode: resolveThemeMode(_theme.themeMode),
-          color: _theme.themeMode == 'light' ? const Color(0xFFF8FAFC) : const Color(0xFF141218),
-          builder: (context, child) => Container(
-            color: Theme.of(context).scaffoldBackgroundColor,
-            child: child!,
-          ),
-          home: _onboarded
-              ? HomeScreen(themeService: _theme)
-              : OnboardingScreen(onDone: _finishOnboarding),
-        );
-      },
+    return MaterialApp(
+      navigatorKey: navigatorKey,
+      navigatorObservers: [UnfocusNavigatorObserver()],
+      title: 'IT Box',
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(
+        neutralRamp: _theme.neutralRamp,
+        dark: false,
+        amoled: false,
+        appFont: _theme.appFont,
+      ),
+      darkTheme: buildTheme(
+        neutralRamp: _theme.neutralRamp,
+        dark: true,
+        amoled: _theme.amoledSurfaces,
+        appFont: _theme.appFont,
+      ),
+      themeMode: resolveThemeMode(_theme.themeMode),
+      color: _theme.themeMode == 'light'
+          ? const Color(0xFFFAFAFA)
+          : const Color(0xFF141415),
+      builder: (context, child) => Container(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        child: AppLockGate(child: child!),
+      ),
+      home: _onboarded
+          ? HomeScreen(themeService: _theme)
+          : OnboardingScreen(onDone: _finishOnboarding),
     );
   }
 }

@@ -66,7 +66,7 @@ class ItboxSaf {
       'bytes': bytes,
     });
     if (res == null) {
-      throw FileSystemException('SAF writeFile returned empty response');
+      throw const FileSystemException('SAF writeFile returned empty response');
     }
     return SafWriteResult(
       uri: res['uri'] as String,

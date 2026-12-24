@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../database/database_helper.dart';
 import '../../models/laptop.dart';
 import '../../models/employee.dart';
@@ -7,7 +7,8 @@ import '../../utils/haptics.dart';
 
 class LaptopFormScreen extends StatefulWidget {
   final Laptop? laptop;
-  const LaptopFormScreen({super.key, this.laptop});
+  final String? initialCode;
+  const LaptopFormScreen({super.key, this.laptop, this.initialCode});
   @override
   State<LaptopFormScreen> createState() => _LaptopFormScreenState();
 }
@@ -22,8 +23,8 @@ class _LaptopFormScreenState extends State<LaptopFormScreen> {
   List<Employee> _employees = [];
   Employee? _selEmp;
 
-  late final _num =
-      TextEditingController(text: widget.laptop?.laptopNumber ?? '');
+  late final _num = TextEditingController(
+      text: widget.laptop?.laptopNumber ?? widget.initialCode ?? '');
   late final _model = TextEditingController(text: widget.laptop?.model ?? '');
   late final _cpu = TextEditingController(text: widget.laptop?.cpu ?? '');
   late final _gpu = TextEditingController(text: widget.laptop?.gpu ?? '');
@@ -110,7 +111,7 @@ class _LaptopFormScreenState extends State<LaptopFormScreen> {
       if (!mounted) {
         return;
       }
-      showSnack(context, 'Laptop saved successfully!');
+      showSnack(context, 'Laptop saved');
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) {
@@ -150,7 +151,7 @@ class _LaptopFormScreenState extends State<LaptopFormScreen> {
     final isNew = widget.laptop == null;
 
     return Scaffold(
-      appBar: FintechAppBar(
+      appBar: TechnicalAppBar(
         title: isNew ? 'Add Laptop' : 'Edit Laptop',
       ),
       body: GestureDetector(
@@ -165,8 +166,8 @@ class _LaptopFormScreenState extends State<LaptopFormScreen> {
                   ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 40),
               children: [
-                const SectionLabel('DEVICE IDENTITY'),
-                FintechGroupedCard(
+                const SectionLabel('Device identity'),
+                TechnicalSectionCard(
                   children: [
                     _buildField(
                       controller: _num,
@@ -183,8 +184,8 @@ class _LaptopFormScreenState extends State<LaptopFormScreen> {
                   ],
                 ),
 
-                const SectionLabel('SPECIFICATIONS'),
-                FintechGroupedCard(
+                const SectionLabel('Specifications'),
+                TechnicalSectionCard(
                   children: [
                     _buildField(
                       controller: _cpu,
@@ -209,8 +210,8 @@ class _LaptopFormScreenState extends State<LaptopFormScreen> {
                   ],
                 ),
 
-                const SectionLabel('HARDWARE CONDITION'),
-                FintechGroupedCard(
+                const SectionLabel('Hardware condition'),
+                TechnicalSectionCard(
                   children: [
                     SizedBox(
                       width: double.infinity,
@@ -226,17 +227,17 @@ class _LaptopFormScreenState extends State<LaptopFormScreen> {
                           ButtonSegment<String>(
                             value: 'Good',
                             label: Text('Good',
-                                style: TextStyle(fontWeight: FontWeight.w700)),
+                                style: TextStyle(fontWeight: FontWeight.w500)),
                           ),
                           ButtonSegment<String>(
                             value: 'Fair',
                             label: Text('Fair',
-                                style: TextStyle(fontWeight: FontWeight.w700)),
+                                style: TextStyle(fontWeight: FontWeight.w500)),
                           ),
                           ButtonSegment<String>(
                             value: 'Poor',
                             label: Text('Poor',
-                                style: TextStyle(fontWeight: FontWeight.w700)),
+                                style: TextStyle(fontWeight: FontWeight.w500)),
                           ),
                         ],
                         selected: {_condition},
@@ -247,12 +248,12 @@ class _LaptopFormScreenState extends State<LaptopFormScreen> {
                   ],
                 ),
 
-                const SectionLabel('USER ASSIGNMENT & ACCESS'),
-                FintechGroupedCard(
+                const SectionLabel('User assignment & access'),
+                TechnicalSectionCard(
                   children: [
                     InkWell(
                       onTap: () async {
-                        final picked = await showFintechEmployeePicker(
+                        final picked = await showTechnicalEmployeePicker(
                           context: context,
                           employees: _employees,
                           selectedEmployeeId: _selEmp?.id,
@@ -281,7 +282,7 @@ class _LaptopFormScreenState extends State<LaptopFormScreen> {
                               : 'Unassigned — Tap to search',
                           style: TextStyle(
                             fontWeight:
-                                _selEmp != null ? FontWeight.w700 : FontWeight.normal,
+                                _selEmp != null ? FontWeight.w500 : FontWeight.normal,
                             color: _selEmp != null
                                 ? Theme.of(context).colorScheme.onSurface
                                 : Theme.of(context)
@@ -318,24 +319,23 @@ class _LaptopFormScreenState extends State<LaptopFormScreen> {
                 const SizedBox(height: 16),
                 SizedBox(
                   height: 52,
-                  child: FilledButton.icon(
+                  child: ElevatedButton.icon(
                     onPressed: _saving ? null : _save,
                     icon: _saving
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 20,
                             height: 20,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Colors.white,
+                              color: Theme.of(context).colorScheme.onPrimary,
                             ),
                           )
                         : const Icon(Icons.check_circle_outline_rounded, size: 20),
                     label: Text(
                       isNew ? 'Save Laptop' : 'Update Laptop',
                       style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.2,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ),

@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'company_service.dart';
 import 'exchange_rate_service.dart';
+import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 
 class CurrencyInfo {
@@ -211,12 +212,12 @@ Future<String?> showCurrencyPicker(BuildContext context, {String? current}) asyn
   String query = '';
   const popular = ['USD', 'EUR', 'EGP', 'GBP', 'SAR', 'AED'];
 
-  final result = await showDialog<String>(
+  final result = await showTechnicalBottomSheet<String>(
     context: context,
-    builder: (ctx) => StatefulBuilder(
+    title: 'Select currency',
+    child: StatefulBuilder(
       builder: (ctx, setS) {
-        final theme = Theme.of(ctx);
-        final cs = theme.colorScheme;
+        final p = TechnicalPalette.of(ctx);
         final filtered = kCurrencies.where((c) {
           if (query.isEmpty) {
             return true;
@@ -226,86 +227,78 @@ Future<String?> showCurrencyPicker(BuildContext context, {String? current}) asyn
               c.symbol.toLowerCase().contains(query);
         }).toList();
 
-        return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          title: const Text('Select Currency', style: TextStyle(fontWeight: FontWeight.w800)),
-          contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AppTextField(
-                  controller: ctrl,
-                  decoration: const InputDecoration(
-                    hintText: 'Search by code or name',
-                    prefixIcon: Icon(Icons.search_rounded, size: 20),
-                    isDense: true,
-                  ),
-                  onChanged: (v) => setS(() => query = v.trim().toLowerCase()),
+        return Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom + 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AppTextField(
+                controller: ctrl,
+                decoration: const InputDecoration(
+                  hintText: 'Search by code or name',
+                  prefixIcon: Icon(Icons.search_rounded, size: 18),
+                  isDense: true,
                 ),
-                if (query.isEmpty) ...[
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: popular.map((code) {
-                      final selected = current == code;
-                      return ChoiceChip(
-                        label: Text(code, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
-                        selected: selected,
-                        onSelected: (_) => Navigator.pop(ctx, code),
-                      );
-                    }).toList(),
-                  ),
-                ],
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: 320,
-                  child: ListView.builder(
-                    itemCount: filtered.length,
-                    itemBuilder: (context, index) {
-                      final cur = filtered[index];
-                      final isSelected = current == cur.code;
-                      return ListTile(
-                        dense: true,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        leading: SizedBox(
-                          width: 40,
-                          child: Text(
-                            cur.symbol,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 15,
-                              color: isSelected ? cs.primary : cs.onSurface,
-                            ),
-                          ),
-                        ),
-                        title: Text(
-                          '${cur.code} — ${cur.name}',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
-                          ),
-                        ),
-                        trailing: isSelected ? Icon(Icons.check_circle_rounded, color: cs.primary, size: 18) : null,
-                        selected: isSelected,
-                        onTap: () => Navigator.pop(ctx, cur.code),
-                      );
-                    },
-                  ),
+                onChanged: (v) => setS(() => query = v.trim().toLowerCase()),
+              ),
+              if (query.isEmpty) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: popular.map((code) {
+                    final selected = current == code;
+                    return TechnicalFilterPill(
+                      label: code,
+                      selected: selected,
+                      onTap: () => Navigator.pop(ctx, code),
+                    );
+                  }).toList(),
                 ),
               ],
-            ),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 300,
+                child: ListView.separated(
+                  itemCount: filtered.length,
+                  separatorBuilder: (_, __) => Divider(height: 1, color: p.hairline),
+                  itemBuilder: (context, index) {
+                    final cur = filtered[index];
+                    final isSelected = current == cur.code;
+                    return ListTile(
+                      dense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      leading: SizedBox(
+                        width: 40,
+                        child: Text(
+                          cur.symbol,
+                          textAlign: TextAlign.center,
+                          style: credentialFont(
+                            fontWeight: FontWeight.w500,
+                            fontSize: 14,
+                            color: isSelected ? p.textPrimary : p.textSecondary,
+                          ),
+                        ),
+                      ),
+                      title: Text(
+                        '${cur.code} — ${cur.name}',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400,
+                          color: p.textPrimary,
+                        ),
+                      ),
+                      trailing: isSelected
+                          ? Icon(Icons.check_rounded, color: p.textPrimary, size: 18)
+                          : null,
+                      onTap: () => Navigator.pop(ctx, cur.code),
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
-            ),
-          ],
         );
       },
     ),

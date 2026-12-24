@@ -1,24 +1,26 @@
 // lib/screens/maintenance/maintenance_calendar_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import '../../database/database_helper.dart';
 import '../../services/currency_service.dart';
-import '../../widgets/common_widgets.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/haptics.dart';
+import '../../widgets/common_widgets.dart';
 
 class MaintenanceCalendarScreen extends StatefulWidget {
   const MaintenanceCalendarScreen({super.key});
 
   @override
-  State<MaintenanceCalendarScreen> createState() => _MaintenanceCalendarScreenState();
+  State<MaintenanceCalendarScreen> createState() =>
+      _MaintenanceCalendarScreenState();
 }
 
 class _MaintenanceCalendarScreenState extends State<MaintenanceCalendarScreen> {
   final _db = DatabaseHelper();
   late final Listenable _tablesListenable;
 
-  DateTime _selectedMonth = DateTime(DateTime.now().year, DateTime.now().month, 1);
+  DateTime _selectedMonth =
+      DateTime(DateTime.now().year, DateTime.now().month, 1);
   DateTime? _selectedDay = DateTime.now();
 
   List<Map<String, dynamic>> _allLogs = [];
@@ -27,6 +29,11 @@ class _MaintenanceCalendarScreenState extends State<MaintenanceCalendarScreen> {
   @override
   void initState() {
     super.initState();
+    final cached = _db.cachedMaintenanceLogs;
+    if (cached != null) {
+      _allLogs = cached;
+      _loading = false;
+    }
     _tablesListenable = _db.tables(['device_maintenance_logs']);
     _tablesListenable.addListener(_onTablesChanged);
     _load();
@@ -39,12 +46,16 @@ class _MaintenanceCalendarScreenState extends State<MaintenanceCalendarScreen> {
   }
 
   void _onTablesChanged() {
-    if (mounted) _load();
+    if (mounted) {
+      _load();
+    }
   }
 
   Future<void> _load() async {
     final logs = await _db.getAllMaintenanceLogs();
-    if (!mounted) return;
+    if (!mounted) {
+      return;
+    }
     setState(() {
       _allLogs = logs;
       _loading = false;
@@ -54,7 +65,8 @@ class _MaintenanceCalendarScreenState extends State<MaintenanceCalendarScreen> {
   void _prevMonth() {
     AppHaptics.tap(context, HapticStrength.light);
     setState(() {
-      _selectedMonth = DateTime(_selectedMonth.year, _selectedMonth.month - 1, 1);
+      _selectedMonth =
+          DateTime(_selectedMonth.year, _selectedMonth.month - 1, 1);
       _selectedDay = _selectedMonth;
     });
   }
@@ -62,7 +74,8 @@ class _MaintenanceCalendarScreenState extends State<MaintenanceCalendarScreen> {
   void _nextMonth() {
     AppHaptics.tap(context, HapticStrength.light);
     setState(() {
-      _selectedMonth = DateTime(_selectedMonth.year, _selectedMonth.month + 1, 1);
+      _selectedMonth =
+          DateTime(_selectedMonth.year, _selectedMonth.month + 1, 1);
       _selectedDay = _selectedMonth;
     });
   }
@@ -70,7 +83,8 @@ class _MaintenanceCalendarScreenState extends State<MaintenanceCalendarScreen> {
   Map<int, List<Map<String, dynamic>>> _getLogsByDayForMonth() {
     final map = <int, List<Map<String, dynamic>>>{};
     for (final log in _allLogs) {
-      final dateStr = (log['is_planned'] == 1 && (log['planned_date'] as String? ?? '').isNotEmpty)
+      final dateStr = (log['is_planned'] == 1 &&
+              (log['planned_date'] as String? ?? '').isNotEmpty)
           ? log['planned_date'] as String
           : log['date'] as String? ?? '';
       try {
@@ -84,9 +98,12 @@ class _MaintenanceCalendarScreenState extends State<MaintenanceCalendarScreen> {
   }
 
   List<Map<String, dynamic>> _getLogsForSelectedDay() {
-    if (_selectedDay == null) return const [];
+    if (_selectedDay == null) {
+      return const [];
+    }
     return _allLogs.where((log) {
-      final dateStr = (log['is_planned'] == 1 && (log['planned_date'] as String? ?? '').isNotEmpty)
+      final dateStr = (log['is_planned'] == 1 &&
+              (log['planned_date'] as String? ?? '').isNotEmpty)
           ? log['planned_date'] as String
           : log['date'] as String? ?? '';
       try {
@@ -102,51 +119,50 @@ class _MaintenanceCalendarScreenState extends State<MaintenanceCalendarScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-
-    final daysInMonth = DateUtils.getDaysInMonth(_selectedMonth.year, _selectedMonth.month);
-    final firstWeekday = DateTime(_selectedMonth.year, _selectedMonth.month, 1).weekday % 7; // Sunday = 0
+    final p = TechnicalPalette.of(context);
+    final daysInMonth =
+        DateUtils.getDaysInMonth(_selectedMonth.year, _selectedMonth.month);
+    final firstWeekday =
+        DateTime(_selectedMonth.year, _selectedMonth.month, 1).weekday % 7;
     final logsByDay = _getLogsByDayForMonth();
     final dayLogs = _getLogsForSelectedDay();
-
     final monthName = DateFormat('MMMM yyyy').format(_selectedMonth);
 
     return Scaffold(
-      appBar: const FintechAppBar(
-        title: 'Maintenance Schedule & Calendar',
+      appBar: const TechnicalAppBar(
+        title: 'Maintenance calendar',
         subtitle: 'Planned & completed service timeline',
       ),
       body: _loading
           ? const ShimmerListLoader()
           : Column(
               children: [
-                // Month Header
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      FintechCircleButton(
+                      TechnicalIconButton(
                         icon: Icons.chevron_left_rounded,
-                        tooltip: 'Previous Month',
+                        tooltip: 'Previous month',
                         onPressed: _prevMonth,
                       ),
                       Text(
                         monthName,
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                          color: p.textPrimary,
+                        ),
                       ),
-                      FintechCircleButton(
+                      TechnicalIconButton(
                         icon: Icons.chevron_right_rounded,
-                        tooltip: 'Next Month',
+                        tooltip: 'Next month',
                         onPressed: _nextMonth,
                       ),
                     ],
                   ),
                 ),
-
-                // Days of week header
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   child: Row(
@@ -157,27 +173,25 @@ class _MaintenanceCalendarScreenState extends State<MaintenanceCalendarScreen> {
                               child: Text(
                                 d,
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
+                                  color: p.textMuted,
+                                ),
                               ),
                             ))
                         .toList(),
                   ),
                 ),
-
-                // Calendar Grid
-                Container(
+                TechnicalSectionCard(
                   margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                   padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AppColors.cardSurface(context),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
-                  ),
                   child: GridView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     itemCount: firstWeekday + daysInMonth,
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 7,
                       mainAxisSpacing: 6,
                       crossAxisSpacing: 6,
@@ -188,12 +202,17 @@ class _MaintenanceCalendarScreenState extends State<MaintenanceCalendarScreen> {
                         return const SizedBox.shrink();
                       }
                       final dayNum = i - firstWeekday + 1;
-                      final currentDay = DateTime(_selectedMonth.year, _selectedMonth.month, dayNum);
+                      final currentDay = DateTime(
+                        _selectedMonth.year,
+                        _selectedMonth.month,
+                        dayNum,
+                      );
                       final isSelected = _selectedDay != null &&
                           _selectedDay!.year == currentDay.year &&
                           _selectedDay!.month == currentDay.month &&
                           _selectedDay!.day == currentDay.day;
-                      final isToday = DateUtils.isSameDay(currentDay, DateTime.now());
+                      final isToday =
+                          DateUtils.isSameDay(currentDay, DateTime.now());
                       final dayEvents = logsByDay[dayNum] ?? [];
 
                       return InkWell(
@@ -201,17 +220,17 @@ class _MaintenanceCalendarScreenState extends State<MaintenanceCalendarScreen> {
                           AppHaptics.tap(context, HapticStrength.selection);
                           setState(() => _selectedDay = currentDay);
                         },
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(9),
                         child: Container(
                           decoration: BoxDecoration(
                             color: isSelected
-                                ? cs.primary
-                                : (isToday ? cs.primary.withValues(alpha: 0.12) : Colors.transparent),
-                            borderRadius: BorderRadius.circular(10),
+                                ? p.primaryFill
+                                : (isToday ? p.raised : Colors.transparent),
+                            borderRadius: BorderRadius.circular(9),
                             border: Border.all(
                               color: isSelected
-                                  ? cs.primary
-                                  : (isToday ? cs.primary.withValues(alpha: 0.4) : Colors.transparent),
+                                  ? p.primaryFill
+                                  : (isToday ? p.hairlineStrong : Colors.transparent),
                             ),
                           ),
                           child: Column(
@@ -219,26 +238,27 @@ class _MaintenanceCalendarScreenState extends State<MaintenanceCalendarScreen> {
                             children: [
                               Text(
                                 '$dayNum',
-                                style: TextStyle(
-                                  fontWeight: isSelected || isToday ? FontWeight.bold : FontWeight.w500,
-                                  color: isSelected ? Colors.white : (isToday ? cs.primary : cs.onSurface),
-                                  fontSize: 13,
+                                style: credentialFont(
+                                  fontWeight: isSelected || isToday
+                                      ? FontWeight.w500
+                                      : FontWeight.w400,
+                                  color: isSelected
+                                      ? p.primaryOnFill
+                                      : p.textPrimary,
+                                  fontSize: 12.5,
                                 ),
                               ),
                               if (dayEvents.isNotEmpty) ...[
                                 const SizedBox(height: 2),
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Container(
-                                      width: 5,
-                                      height: 5,
-                                      decoration: BoxDecoration(
-                                        color: isSelected ? Colors.white : Colors.amber.shade700,
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
-                                  ],
+                                Container(
+                                  width: 5,
+                                  height: 5,
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? p.primaryOnFill
+                                        : p.caution,
+                                    shape: BoxShape.circle,
+                                  ),
                                 ),
                               ],
                             ],
@@ -248,109 +268,82 @@ class _MaintenanceCalendarScreenState extends State<MaintenanceCalendarScreen> {
                     },
                   ),
                 ),
-
-                const Divider(height: 24),
-
-                // Selected Day Logs List
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
                   child: Row(
                     children: [
                       Text(
                         _selectedDay != null
                             ? DateFormat('EEEE, MMM d').format(_selectedDay!)
-                            : 'Select a Day',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                            : 'Select a day',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w500,
+                          fontSize: 14,
+                          color: p.textPrimary,
+                        ),
                       ),
                       const Spacer(),
                       Text(
                         '${dayLogs.length} events',
-                        style: TextStyle(color: cs.onSurface.withValues(alpha: 0.6), fontSize: 12),
+                        style: credentialFont(fontSize: 11.5, color: p.textMuted),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 8),
-
                 Expanded(
                   child: dayLogs.isEmpty
                       ? const EmptyState(
                           icon: Icons.event_available_rounded,
-                          title: 'No Scheduled Service',
-                          subtitle: 'No maintenance or service scheduled on this date.',
+                          title: 'No scheduled service',
+                          subtitle:
+                              'No maintenance or service scheduled on this date',
                         )
-                      : ListView.builder(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                      : ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                           itemCount: dayLogs.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 8),
                           itemBuilder: (ctx, i) {
                             final log = dayLogs[i];
-                            final type = log['service_type'] as String? ?? 'Service';
+                            final type =
+                                log['service_type'] as String? ?? 'Service';
                             final details = log['details'] as String? ?? '';
-                            final deviceType = log['device_type'] as String? ?? 'Device';
+                            final deviceType =
+                                log['device_type'] as String? ?? 'Device';
                             final isPlanned = log['is_planned'] == 1;
-                            final cost = (log['cost'] as num? ?? 0.0).toDouble();
+                            final cost =
+                                (log['cost'] as num? ?? 0.0).toDouble();
 
-                            return Container(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: AppColors.cardSurface(context),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
+                            return TechnicalListTile(
+                              leading: IconBox(
+                                icon: isPlanned
+                                    ? Icons.event_available_outlined
+                                    : Icons.build_outlined,
+                                size: 36,
                               ),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(8),
-                                    decoration: BoxDecoration(
-                                      color: (isPlanned ? Colors.amber : Colors.blue).withValues(alpha: 0.15),
-                                      borderRadius: BorderRadius.circular(10),
+                              title: '$type · $deviceType',
+                              subtitle: [
+                                if (details.isNotEmpty) details,
+                                isPlanned ? 'Planned' : 'Completed',
+                              ].join(' · '),
+                              trailing: cost > 0
+                                  ? Text(
+                                      CurrencyService()
+                                          .format(cost, decimalDigits: 0),
+                                      style: credentialFont(
+                                        fontSize: 12.5,
+                                        color: p.textPrimary,
+                                      ),
+                                    )
+                                  : Container(
+                                      width: 6,
+                                      height: 6,
+                                      decoration: BoxDecoration(
+                                        color: isPlanned
+                                            ? p.caution
+                                            : p.positive,
+                                        shape: BoxShape.circle,
+                                      ),
                                     ),
-                                    child: Icon(
-                                      isPlanned ? Icons.event_available_rounded : Icons.build_rounded,
-                                      color: isPlanned ? Colors.amber.shade800 : Colors.blue.shade700,
-                                      size: 20,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Expanded(
-                                              child: Text(
-                                                '$type • $deviceType',
-                                                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                                              ),
-                                            ),
-                                            if (cost > 0)
-                                              Text(
-                                                CurrencyService().format(cost.toDouble(), decimalDigits: 0),
-                                                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
-                                              ),
-                                          ],
-                                        ),
-                                        if (details.isNotEmpty) ...[
-                                          const SizedBox(height: 3),
-                                          Text(details, style: TextStyle(fontSize: 12, color: cs.onSurface.withValues(alpha: 0.75))),
-                                        ],
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          isPlanned ? 'Status: Planned / Scheduled' : 'Status: Completed',
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w600,
-                                            color: isPlanned ? Colors.amber.shade800 : Colors.green.shade700,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
                             );
                           },
                         ),

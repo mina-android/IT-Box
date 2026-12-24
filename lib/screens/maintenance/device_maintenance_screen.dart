@@ -1,5 +1,5 @@
 // lib/screens/maintenance/device_maintenance_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../database/database_helper.dart';
 import '../../services/currency_service.dart';
 import '../../theme/app_theme.dart';
@@ -21,7 +21,8 @@ class DeviceMaintenanceScreen extends StatefulWidget {
   });
 
   @override
-  State<DeviceMaintenanceScreen> createState() => _DeviceMaintenanceScreenState();
+  State<DeviceMaintenanceScreen> createState() =>
+      _DeviceMaintenanceScreenState();
 }
 
 class _DeviceMaintenanceScreenState extends State<DeviceMaintenanceScreen> {
@@ -37,7 +38,10 @@ class _DeviceMaintenanceScreenState extends State<DeviceMaintenanceScreen> {
 
   Future<void> _load() async {
     setState(() => _loading = true);
-    final data = await _db.getMaintenanceLogsForDevice(widget.deviceType, widget.deviceId);
+    final data = await _db.getMaintenanceLogsForDevice(
+      widget.deviceType,
+      widget.deviceId,
+    );
     if (mounted) {
       setState(() {
         _logs = data;
@@ -67,7 +71,7 @@ class _DeviceMaintenanceScreenState extends State<DeviceMaintenanceScreen> {
     final confirmed = await showConfirmDialog(
       context,
       title: 'Delete Maintenance Record',
-      message: 'Are you sure you want to delete this maintenance record?\n\n"$details"',
+      message: 'Delete this maintenance record?\n\n"$details"',
       confirmText: 'Delete',
     );
     if (confirmed && mounted) {
@@ -76,40 +80,73 @@ class _DeviceMaintenanceScreenState extends State<DeviceMaintenanceScreen> {
     }
   }
 
+  void _showLogDetail(Map<String, dynamic> log) {
+    final p = TechnicalPalette.of(context);
+    final type = log['service_type'] as String? ?? 'Service';
+    final cost = (log['cost'] as num? ?? 0.0).toDouble();
+    final details = log['details'] as String? ?? '';
+    final by = log['performed_by'] as String? ?? '';
+    final date = log['date'] as String? ?? '';
+    final isPlanned = (log['is_planned'] as int? ?? 0) == 1;
+
+    showTechnicalInspectorSheet(
+      context: context,
+      tag: isPlanned ? 'PLANNED' : 'COMPLETED',
+      title: type,
+      subtitle: date,
+      statusDotColor: isPlanned ? p.caution : p.positive,
+      statusLabel: CurrencyService().format(cost),
+      rows: [
+        TechnicalSpecRow(label: 'Date', value: date, monospace: true),
+        TechnicalSpecRow(label: 'Cost', value: CurrencyService().format(cost), monospace: true),
+        TechnicalSpecRow(label: 'Technician', value: by),
+        TechnicalSpecRow(label: 'Details', value: details),
+      ],
+      actions: [
+        if (log['id'] != null)
+          TechnicalInspectorAction(
+            label: 'Delete',
+            icon: Icons.delete_outline_rounded,
+            isDestructive: true,
+            onPressed: () {
+              Navigator.pop(context);
+              _confirmDeleteLog(log['id'] as int, details);
+            },
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-
-    final totalCost = _logs.fold(0.0, (sum, l) => sum + (l['cost'] as num? ?? 0.0));
+    final p = TechnicalPalette.of(context);
+    final totalCost = _logs.fold(
+      0.0,
+      (sum, l) => sum + (l['cost'] as num? ?? 0.0),
+    );
 
     return Scaffold(
-      appBar: FintechAppBar(
-        title: '${widget.deviceName} — Maintenance',
-        subtitle: '${_logs.length} service interventions • #${widget.deviceNumber}',
+      appBar: TechnicalAppBar(
+        title: widget.deviceName,
+        subtitle: '${_logs.length} service logs · #${widget.deviceNumber}',
       ),
       floatingActionButton: SmoothExitFab(
-        child: FintechFab(
+        child: TechnicalFab(
           onPressed: _openAddLogForm,
-          tooltip: 'Log Service',
-          icon: Icons.build_rounded,
+          tooltip: 'Log service',
+          icon: Icons.build_outlined,
         ),
       ),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: FintechHeroCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('TOTAL MAINTENANCE EXPENSE', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: cs.primary)),
-                  const SizedBox(height: 6),
-                  Text(CurrencyService().format(totalCost), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: cs.onSurface)),
-                  const SizedBox(height: 4),
-                  Text('${_logs.length} Service interventions recorded for #${widget.deviceNumber}', style: TextStyle(fontSize: 12, color: cs.onSurface.withValues(alpha: 0.65))),
-                ],
-              ),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: TechnicalMetricTile(
+              label: 'Total maintenance spend',
+              value: CurrencyService().format(totalCost),
+              subtitle:
+                  '${_logs.length} service interventions for #${widget.deviceNumber}',
+              icon: Icons.build_circle_outlined,
             ),
           ),
           Expanded(
@@ -118,11 +155,12 @@ class _DeviceMaintenanceScreenState extends State<DeviceMaintenanceScreen> {
                 : _logs.isEmpty
                     ? const EmptyState(
                         icon: Icons.handyman_outlined,
-                        title: 'No Maintenance Logs',
-                        subtitle: 'Tap + to record a service or repair intervention.',
+                        title: 'No maintenance logs',
+                        subtitle:
+                            'Tap + to record a service or repair intervention',
                       )
                     : ListView.builder(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 92),
                         itemCount: _logs.length,
                         itemBuilder: (ctx, i) {
                           final log = _logs[i];
@@ -133,86 +171,18 @@ class _DeviceMaintenanceScreenState extends State<DeviceMaintenanceScreen> {
                           final date = log['date'] as String? ?? '';
                           final isPlanned = (log['is_planned'] as int? ?? 0) == 1;
 
-                          return Container(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            decoration: BoxDecoration(
-                              color: AppColors.cardSurface(context),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.25)),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                            decoration: BoxDecoration(
-                                              color: cs.primaryContainer.withValues(alpha: 0.7),
-                                              borderRadius: BorderRadius.circular(6),
-                                            ),
-                                            child: Text(
-                                              type,
-                                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: cs.primary),
-                                            ),
-                                          ),
-                                          if (isPlanned) ...[
-                                            const SizedBox(width: 6),
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                                              decoration: BoxDecoration(
-                                                color: Colors.amber.withValues(alpha: 0.18),
-                                                borderRadius: BorderRadius.circular(6),
-                                              ),
-                                              child: Text(
-                                                'PLANNED',
-                                                style: TextStyle(
-                                                  fontSize: 10,
-                                                  fontWeight: FontWeight.w800,
-                                                  color: Colors.amber.shade700,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ],
-                                      ),
-                                      Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            CurrencyService().format(cost),
-                                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                                          ),
-                                          if (log['id'] != null) ...[
-                                            const SizedBox(width: 4),
-                                            IconButton(
-                                              icon: Icon(Icons.delete_outline_rounded, size: 18, color: cs.error),
-                                              visualDensity: VisualDensity.compact,
-                                              padding: EdgeInsets.zero,
-                                              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                                              tooltip: 'Delete record',
-                                              onPressed: () => _confirmDeleteLog(log['id'] as int, details),
-                                            ),
-                                          ],
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(details, style: const TextStyle(fontSize: 13)),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    '$date • By: $by',
-                                    style: TextStyle(fontSize: 11, color: cs.onSurface.withValues(alpha: 0.55)),
-                                  ),
-                                ],
-                              ),
+                          return SlideInAndFade(
+                            index: i,
+                            child: TechnicalTimelineItem(
+                              dateLabel: date.length >= 10 ? date.substring(5, 10) : date,
+                              title: '$type · ${CurrencyService().format(cost)}',
+                              subtitle: [
+                                if (details.isNotEmpty) details,
+                                if (by.isNotEmpty) by,
+                              ].join(' · '),
+                              dotColor: isPlanned ? p.caution : p.positive,
+                              showConnector: i < _logs.length - 1,
+                              onTap: () => _showLogDetail(log),
                             ),
                           );
                         },

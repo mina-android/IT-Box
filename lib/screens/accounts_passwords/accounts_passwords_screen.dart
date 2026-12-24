@@ -1,7 +1,8 @@
 // lib/screens/accounts_passwords/accounts_passwords_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../database/database_helper.dart';
 import '../../models/account_password.dart';
+import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
 import 'account_password_form_screen.dart';
 
@@ -10,21 +11,27 @@ class AccountsPasswordsScreen extends StatefulWidget {
   const AccountsPasswordsScreen({super.key, this.initialItemId});
 
   @override
-  State<AccountsPasswordsScreen> createState() => _AccountsPasswordsScreenState();
+  State<AccountsPasswordsScreen> createState() =>
+      _AccountsPasswordsScreenState();
 }
 
 class _AccountsPasswordsScreenState extends State<AccountsPasswordsScreen> {
   final DatabaseHelper _db = DatabaseHelper();
   final TextEditingController _searchCtrl = TextEditingController();
   bool _loading = true;
-  bool _showSearch = false;
   bool _handledInitial = false;
   List<AccountPassword> _accounts = [];
-  final Set<int> _revealedPasswords = {};
+  final Set<int> _selectedIds = {};
+  bool get _isSelectionMode => _selectedIds.isNotEmpty;
 
   @override
   void initState() {
     super.initState();
+    final cached = _db.cachedAccountPasswords;
+    if (cached != null) {
+      _accounts = cached;
+      _loading = false;
+    }
     _searchCtrl.addListener(_onSearchChanged);
     _loadAccounts();
   }
@@ -40,7 +47,9 @@ class _AccountsPasswordsScreenState extends State<AccountsPasswordsScreen> {
   }
 
   Future<void> _loadAccounts() async {
-    setState(() => _loading = true);
+    if (_accounts.isEmpty) {
+      setState(() => _loading = true);
+    }
     final items = await _db.getAccountPasswords();
     if (mounted) {
       setState(() {
@@ -48,12 +57,13 @@ class _AccountsPasswordsScreenState extends State<AccountsPasswordsScreen> {
         _loading = false;
       });
       if (!_handledInitial && widget.initialItemId != null) {
-        final match = items.where((a) => a.id == widget.initialItemId).firstOrNull;
+        final match =
+            items.where((a) => a.id == widget.initialItemId).firstOrNull;
         if (match != null) {
           _handledInitial = true;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) {
-              _openForm(match);
+              _showDetail(match);
             }
           });
         }
@@ -63,15 +73,45 @@ class _AccountsPasswordsScreenState extends State<AccountsPasswordsScreen> {
 
   List<AccountPassword> get _filtered {
     final q = _searchCtrl.text.toLowerCase().trim();
-    if (q.isEmpty) return _accounts;
+    if (q.isEmpty) {
+      return _accounts;
+    }
     return _accounts.where((a) {
       return a.platform.toLowerCase().contains(q) ||
           a.emailUsername.toLowerCase().contains(q);
     }).toList();
   }
 
-  void _copyToClipboard(String text, String label) {
-    copySensitiveToClipboard(context, text, label);
+  void _toggleSelection(int id) {
+    setState(() {
+      if (_selectedIds.contains(id)) {
+        _selectedIds.remove(id);
+      } else {
+        _selectedIds.add(id);
+      }
+    });
+  }
+
+  Future<void> _bulkDelete() async {
+    final ok = await showConfirmDialog(
+      context,
+      title: 'Delete Credentials',
+      message: 'Delete ${_selectedIds.length} stored account(s)?',
+      confirmText: 'Delete',
+    );
+    if (!ok || !mounted) {
+      return;
+    }
+    final count = _selectedIds.length;
+    for (final id in _selectedIds) {
+      await _db.deleteAccountPassword(id);
+    }
+    if (!mounted) {
+      return;
+    }
+    showSnack(context, '$count account(s) removed');
+    setState(() => _selectedIds.clear());
+    _loadAccounts();
   }
 
   Future<void> _openForm([AccountPassword? existing]) async {
@@ -90,9 +130,9 @@ class _AccountsPasswordsScreenState extends State<AccountsPasswordsScreen> {
     final ok = await showConfirmDialog(
       context,
       title: 'Delete Account Credentials',
-      message: 'Are you sure you want to delete credentials for "${acc.platform}" (${acc.emailUsername})? This action cannot be undone.',
+      message:
+          'Delete credentials for "${acc.platform}" (${acc.emailUsername})? This action cannot be undone.',
       confirmText: 'Delete',
-      confirmColor: Colors.red,
     );
     if (ok && acc.id != null) {
       await _db.deleteAccountPassword(acc.id!);
@@ -103,211 +143,153 @@ class _AccountsPasswordsScreenState extends State<AccountsPasswordsScreen> {
     }
   }
 
+  void _showDetail(AccountPassword acc) {
+    showTechnicalInspectorSheet(
+      context: context,
+      tag: 'VAULT',
+      title: acc.platform,
+      subtitle: acc.emailUsername,
+      rows: [
+        TechnicalSpecRow(label: 'Platform', value: acc.platform),
+        TechnicalSpecRow(
+          label: 'Username',
+          value: acc.emailUsername,
+          monospace: true,
+          copyable: true,
+        ),
+        if (acc.password.isNotEmpty)
+          TechnicalSecretRow(label: 'Password', secret: acc.password),
+      ],
+      actions: [
+        TechnicalInspectorAction(
+          label: 'Copy Key',
+          icon: Icons.key_rounded,
+          onPressed: () {
+            Navigator.pop(context);
+            copySensitiveToClipboard(context, acc.password, 'Password');
+          },
+        ),
+        TechnicalInspectorAction(
+          label: 'Edit',
+          icon: Icons.edit_outlined,
+          isPrimary: true,
+          onPressed: () {
+            Navigator.pop(context);
+            _openForm(acc);
+          },
+        ),
+        TechnicalInspectorAction(
+          label: 'Delete',
+          icon: Icons.delete_outline_rounded,
+          isDestructive: true,
+          onPressed: () {
+            Navigator.pop(context);
+            _deleteAccount(acc);
+          },
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
+    final p = TechnicalPalette.of(context);
     final filtered = _filtered;
 
     return Scaffold(
-      appBar: FintechAppBar(
-        title: 'Accounts & Passwords Vault',
-        subtitle: '${_accounts.length} credentials stored securely offline',
-        actions: [
-          FintechCircleButton(
-            icon: _showSearch ? Icons.search_off_rounded : Icons.search_rounded,
-            tooltip: 'Search',
-            onPressed: () {
-              setState(() {
-                _showSearch = !_showSearch;
-                if (!_showSearch) {
-                  _searchCtrl.clear();
-                }
-              });
-            },
-          ),
-        ],
+      appBar: TechnicalAppBar(
+        title: 'Passwords vault',
+        subtitle: '${_accounts.length} credentials stored offline',
       ),
-      floatingActionButton: SmoothExitFab(
-        child: FintechFab(
-          onPressed: () => _openForm(),
-          tooltip: 'Add Account',
-          icon: Icons.add_rounded,
-        ),
-      ),
+      floatingActionButton: _isSelectionMode
+          ? null
+          : SmoothExitFab(
+              child: TechnicalFab(
+                onPressed: () => _openForm(),
+                tooltip: 'Add account',
+              ),
+            ),
       body: Column(
         children: [
-          if (_showSearch)
-            SearchBar2(
-              controller: _searchCtrl,
-              hint: 'Search platform, email, or username...',
-            ),
-
-          // Accounts List
+          TechnicalSearchSelectionBar(
+            controller: _searchCtrl,
+            hint: 'Search platform, email, or username...',
+            selectionActive: _isSelectionMode,
+            selectedCount: _selectedIds.length,
+            totalCount: filtered.length,
+            onClearSelection: () => setState(() => _selectedIds.clear()),
+            onDeleteSelected: _bulkDelete,
+            onSelectAll: () {
+              setState(() {
+                _selectedIds.addAll(
+                  filtered.where((a) => a.id != null).map((a) => a.id!),
+                );
+              });
+            },
+            onDeselectAll: () => setState(() => _selectedIds.clear()),
+          ),
           Expanded(
             child: _loading
                 ? const ShimmerListLoader()
                 : filtered.isEmpty
                     ? EmptyState(
                         icon: Icons.vpn_key_off_outlined,
-                        title: _searchCtrl.text.isEmpty ? 'No Accounts Stored Yet' : 'No Matching Accounts',
+                        title: _searchCtrl.text.isEmpty
+                            ? 'No accounts stored yet'
+                            : 'No matching accounts',
                         subtitle: _searchCtrl.text.isEmpty
                             ? 'Tap + to save platform logins and passwords'
                             : 'No accounts match "${_searchCtrl.text}"',
                       )
-                    : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
+                    : GridView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 92),
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 8,
+                          mainAxisSpacing: 8,
+                          childAspectRatio: 1.08,
+                        ),
                         itemCount: filtered.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 12),
                         itemBuilder: (ctx, i) {
                           final acc = filtered[i];
-                          final accId = acc.id ?? i;
-                          final isRevealed = _revealedPasswords.contains(accId);
-
+                          final isSelected = _selectedIds.contains(acc.id);
                           return SlideInAndFade(
                             index: i,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: cs.surfaceContainerLow,
-                                borderRadius: BorderRadius.circular(18),
-                                border: Border.all(
-                                  color: cs.outlineVariant.withValues(alpha: 0.35),
-                                  width: 1.2,
-                                ),
-                              ),
-                              padding: const EdgeInsets.all(14),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.all(10),
-                                        decoration: BoxDecoration(
-                                          color: cs.primary.withValues(alpha: 0.12),
-                                          borderRadius: BorderRadius.circular(12),
-                                        ),
-                                        child: Icon(
-                                          Icons.key_rounded,
-                                          color: cs.primary,
-                                          size: 22,
-                                        ),
+                            child: TechnicalGridCard(
+                              tag: 'LOGIN',
+                              title: acc.platform,
+                              spec: acc.emailUsername,
+                              footer: '••••••••',
+                              footerTrailing: (!_isSelectionMode &&
+                                      acc.password.isNotEmpty)
+                                  ? GestureDetector(
+                                      onTap: () => copySensitiveToClipboard(
+                                        context,
+                                        acc.password,
+                                        'Password',
                                       ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              acc.platform,
-                                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              acc.emailUsername,
-                                              style: TextStyle(
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w500,
-                                                color: cs.onSurface.withValues(alpha: 0.7),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
+                                      child: Icon(
+                                        Icons.copy_rounded,
+                                        size: 14,
+                                        color: p.textMuted,
                                       ),
-                                      IconButton(
-                                        icon: const Icon(Icons.copy_rounded, size: 18),
-                                        tooltip: 'Copy Email/Username',
-                                        onPressed: () => _copyToClipboard(acc.emailUsername, 'Username/Email'),
-                                      ),
-                                      PopupMenuButton<String>(
-                                        icon: const Icon(Icons.more_vert_rounded, size: 20),
-                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                                        onSelected: (val) {
-                                          if (val == 'edit') {
-                                            _openForm(acc);
-                                          } else if (val == 'delete') {
-                                            _deleteAccount(acc);
-                                          }
-                                        },
-                                        itemBuilder: (_) => const [
-                                          PopupMenuItem(
-                                            value: 'edit',
-                                            child: Row(
-                                              children: [
-                                                Icon(Icons.edit_outlined, size: 18),
-                                                SizedBox(width: 8),
-                                                Text('Edit'),
-                                              ],
-                                            ),
-                                          ),
-                                          PopupMenuItem(
-                                            value: 'delete',
-                                            child: Row(
-                                              children: [
-                                                Icon(Icons.delete_outline, size: 18, color: Colors.red),
-                                                SizedBox(width: 8),
-                                                Text('Delete', style: TextStyle(color: Colors.red)),
-                                              ],
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                  const Divider(height: 20),
-
-                                  // Password bar
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                    decoration: BoxDecoration(
-                                      color: cs.surfaceContainerHighest.withValues(alpha: 0.4),
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        const Icon(Icons.lock_outline_rounded, size: 16, color: Colors.grey),
-                                        const SizedBox(width: 8),
-                                        const Text(
-                                          'Password: ',
-                                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
-                                        ),
-                                        Expanded(
-                                          child: Text(
-                                            isRevealed ? acc.password : '••••••••••••',
-                                            style: TextStyle(
-                                              fontFamily: isRevealed ? 'monospace' : null,
-                                              fontWeight: FontWeight.w600,
-                                              fontSize: 13,
-                                              letterSpacing: isRevealed ? 0 : 2,
-                                            ),
-                                          ),
-                                        ),
-                                        IconButton(
-                                          icon: Icon(
-                                            isRevealed ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                                            size: 18,
-                                          ),
-                                          tooltip: isRevealed ? 'Hide Password' : 'Show Password',
-                                          onPressed: () {
-                                            setState(() {
-                                              if (isRevealed) {
-                                                _revealedPasswords.remove(accId);
-                                              } else {
-                                                _revealedPasswords.add(accId);
-                                              }
-                                            });
-                                          },
-                                        ),
-                                        IconButton(
-                                          icon: const Icon(Icons.copy_rounded, size: 18),
-                                          tooltip: 'Copy Password',
-                                          onPressed: () => _copyToClipboard(acc.password, 'Password'),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
+                                    )
+                                  : null,
+                              selected: isSelected,
+                              selectionMode: _isSelectionMode,
+                              onTap: _isSelectionMode
+                                  ? () {
+                                      if (acc.id != null) {
+                                        _toggleSelection(acc.id!);
+                                      }
+                                    }
+                                  : () => _showDetail(acc),
+                              onLongPress: () {
+                                if (acc.id != null) {
+                                  _toggleSelection(acc.id!);
+                                }
+                              },
                             ),
                           );
                         },

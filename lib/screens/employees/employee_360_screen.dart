@@ -1,5 +1,5 @@
 // lib/screens/employees/employee_360_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../models/employee.dart';
 import '../../models/laptop.dart';
 import '../../models/borrow_log.dart';
@@ -60,13 +60,20 @@ class _Employee360ScreenState extends State<Employee360Screen> {
 
     _laptops = allLaptops.where((l) => l.user.toLowerCase() == empName).toList();
     _borrows = allBorrows
-        .where((b) => !b.isReturned && (b.employeeId == widget.employee.id || b.employeeName.toLowerCase() == empName))
+        .where((b) =>
+            !b.isReturned &&
+            (b.employeeId == widget.employee.id ||
+                b.employeeName.toLowerCase() == empName))
         .toList();
     _emails = allEmails
-        .where((e) => e.employeeId == widget.employee.id || e.employeeName.toLowerCase() == empName)
+        .where((e) =>
+            e.employeeId == widget.employee.id ||
+            e.employeeName.toLowerCase() == empName)
         .toList();
     _tickets = allTickets
-        .where((t) => t.employeeId == widget.employee.id || t.employeeName.toLowerCase() == empName)
+        .where((t) =>
+            t.employeeId == widget.employee.id ||
+            t.employeeName.toLowerCase() == empName)
         .toList();
     _custodyDocs = allCustody
         .where((c) => c.employeeName.toLowerCase() == empName)
@@ -87,7 +94,8 @@ class _Employee360ScreenState extends State<Employee360Screen> {
       checklist['Recover Laptop (${l.model} #${l.laptopNumber})'] = false;
     }
     for (final b in _borrows) {
-      checklist['Return Borrowed Gear (${b.deviceName} #${b.deviceNumber})'] = false;
+      checklist['Return Borrowed Gear (${b.deviceName} #${b.deviceNumber})'] =
+          false;
     }
     for (final e in _emails) {
       checklist['Revoke / Reset Email (${e.email})'] = false;
@@ -95,39 +103,31 @@ class _Employee360ScreenState extends State<Employee360Screen> {
     checklist['Revoke Building Keycards / Physical Badges'] = false;
     checklist['Sign Exit Clearance & Handover Form'] = false;
 
-    showFintechBottomSheet(
+    showTechnicalBottomSheet(
       context: context,
+      title: 'Offboarding',
+      subtitle: widget.employee.name,
       child: StatefulBuilder(
         builder: (ctx, setSheetState) {
+          final p = TechnicalPalette.of(ctx);
           final allDone = checklist.values.every((v) => v);
-          return SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Offboarding: ${widget.employee.name}',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded),
-                      onPressed: () => Navigator.pop(ctx),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                const Text(
+                Text(
                   'Complete all recovery tasks to finalize exit clearance.',
-                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                  style: TextStyle(fontSize: 12.5, color: p.textMuted),
                 ),
-                const Divider(height: 20),
+                Divider(height: 20, color: p.hairline),
                 ...checklist.keys.map((task) {
                   return CheckboxListTile(
-                    title: Text(task, style: const TextStyle(fontSize: 13.5)),
+                    title: Text(
+                      task,
+                      style: TextStyle(fontSize: 13.5, color: p.textPrimary),
+                    ),
                     value: checklist[task],
                     onChanged: (v) {
                       setSheetState(() => checklist[task] = v ?? false);
@@ -135,32 +135,36 @@ class _Employee360ScreenState extends State<Employee360Screen> {
                     contentPadding: EdgeInsets.zero,
                   );
                 }),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 SizedBox(
                   width: double.infinity,
-                  height: 48,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: allDone ? Colors.green : Colors.grey,
-                      foregroundColor: Colors.white,
-                    ),
+                  height: 46,
+                  child: FilledButton(
                     onPressed: allDone
                         ? () async {
                             await _db.logAuditActivity(
                               'OFFBOARD',
                               'Employee',
                               entityId: widget.employee.id,
-                              description: 'Completed full offboarding checklist for ${widget.employee.name}',
+                              description:
+                                  'Completed full offboarding checklist for ${widget.employee.name}',
                             );
                             if (ctx.mounted) {
                               Navigator.pop(ctx);
                             }
                             if (mounted) {
-                              showSnack(context, 'Offboarding clearance verified and archived.');
+                              showSnack(
+                                context,
+                                'Offboarding clearance verified and archived',
+                              );
                             }
                           }
                         : null,
-                    child: Text(allDone ? 'Finalize Offboarding Clearance' : 'Complete All Tasks Above'),
+                    child: Text(
+                      allDone
+                          ? 'Finalize offboarding clearance'
+                          : 'Complete all tasks above',
+                    ),
                   ),
                 ),
               ],
@@ -180,39 +184,31 @@ class _Employee360ScreenState extends State<Employee360Screen> {
       'Sign IT Equipment & Security Policy': false,
     };
 
-    showFintechBottomSheet(
+    showTechnicalBottomSheet(
       context: context,
+      title: 'Onboarding',
+      subtitle: widget.employee.name,
       child: StatefulBuilder(
         builder: (ctx, setSheetState) {
+          final p = TechnicalPalette.of(ctx);
           final allDone = checklist.values.every((v) => v);
-          return SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Onboard: ${widget.employee.name}',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded),
-                      onPressed: () => Navigator.pop(ctx),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                const Text(
+                Text(
                   'Verify onboarding prerequisites to record employee entry in audit trail.',
-                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                  style: TextStyle(fontSize: 12.5, color: p.textMuted),
                 ),
-                const Divider(height: 20),
+                Divider(height: 20, color: p.hairline),
                 ...checklist.keys.map((task) {
                   return CheckboxListTile(
-                    title: Text(task, style: const TextStyle(fontSize: 13.5)),
+                    title: Text(
+                      task,
+                      style: TextStyle(fontSize: 13.5, color: p.textPrimary),
+                    ),
                     value: checklist[task],
                     onChanged: (v) {
                       setSheetState(() => checklist[task] = v ?? false);
@@ -220,32 +216,36 @@ class _Employee360ScreenState extends State<Employee360Screen> {
                     contentPadding: EdgeInsets.zero,
                   );
                 }),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 SizedBox(
                   width: double.infinity,
-                  height: 48,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: allDone ? Colors.green : Colors.grey,
-                      foregroundColor: Colors.white,
-                    ),
+                  height: 46,
+                  child: FilledButton(
                     onPressed: allDone
                         ? () async {
                             await _db.logAuditActivity(
                               'ONBOARD',
                               'Employee',
                               entityId: widget.employee.id,
-                              description: 'Completed full onboarding verification for ${widget.employee.name}',
+                              description:
+                                  'Completed full onboarding verification for ${widget.employee.name}',
                             );
                             if (ctx.mounted) {
                               Navigator.pop(ctx);
                             }
                             if (mounted) {
-                              showSnack(context, 'Employee onboarding recorded in Audit Trail.');
+                              showSnack(
+                                context,
+                                'Employee onboarding recorded in audit trail',
+                              );
                             }
                           }
                         : null,
-                    child: Text(allDone ? 'Log & Finalize Onboarding' : 'Complete All Checklist Items'),
+                    child: Text(
+                      allDone
+                          ? 'Log & finalize onboarding'
+                          : 'Complete all checklist items',
+                    ),
                   ),
                 ),
               ],
@@ -258,20 +258,23 @@ class _Employee360ScreenState extends State<Employee360Screen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = TechnicalPalette.of(context);
+
     return Scaffold(
-      appBar: FintechAppBar(
-        title: '${widget.employee.name} — 360° Profile',
+      appBar: TechnicalAppBar(
+        title: widget.employee.name,
+        subtitle: '360° dossier',
         actions: [
-          FintechCircleButton(
-            icon: Icons.person_add_alt_1_rounded,
-            iconColor: AppColors.good,
-            tooltip: 'Onboard Employee',
+          TechnicalIconButton(
+            icon: Icons.person_add_alt_1_outlined,
+            iconColor: p.positive,
+            tooltip: 'Onboard employee',
             onPressed: _startOnboardingChecklist,
           ),
-          FintechCircleButton(
+          TechnicalIconButton(
             icon: Icons.exit_to_app_rounded,
-            iconColor: Colors.redAccent,
-            tooltip: 'Offboarding Exit Checklist',
+            iconColor: p.negative,
+            tooltip: 'Offboarding exit checklist',
             onPressed: _startOffboardingChecklist,
           ),
         ],
@@ -283,152 +286,287 @@ class _Employee360ScreenState extends State<Employee360Screen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Profile Header
-                  FintechHeroCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'EMPLOYEE DOSSIER',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          widget.employee.name,
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
-                            color: Theme.of(context).colorScheme.onSurface,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Phone: ${widget.employee.phoneNumber.isNotEmpty ? widget.employee.phoneNumber : "No phone registered"}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-                          ),
-                        ),
-                      ],
-                    ),
+                  TechnicalSectionCard(
+                    title: 'Employee dossier',
+                    children: [
+                      TechnicalSpecRow(
+                        label: 'Name',
+                        value: widget.employee.name,
+                        copyable: true,
+                      ),
+                      TechnicalSpecRow(
+                        label: 'Phone',
+                        value: widget.employee.phoneNumber.isNotEmpty
+                            ? widget.employee.phoneNumber
+                            : 'Not registered',
+                        monospace: widget.employee.phoneNumber.isNotEmpty,
+                        copyable: widget.employee.phoneNumber.isNotEmpty,
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 16),
-
-                  // Assigned Laptops
-                  FintechGroupedCard(
-                    title: 'Assigned Laptops (${_laptops.length})',
+                  TechnicalSectionCard(
+                    title: 'Assigned laptops (${_laptops.length})',
+                    showDividers: true,
                     children: _laptops.isEmpty
-                        ? [const Padding(padding: EdgeInsets.all(8), child: Text('No laptop currently assigned.'))]
-                        : _laptops.map((l) => ListTile(
-                              leading: const Icon(Icons.laptop_chromebook_rounded),
-                              title: Text('${l.model} (#${l.laptopNumber})'),
-                              subtitle: Text('${l.cpu} • ${l.ram} • ${l.storage}'),
-                            )).toList(),
+                        ? [
+                            Text(
+                              'No laptop currently assigned',
+                              style: TextStyle(fontSize: 13, color: p.textMuted),
+                            ),
+                          ]
+                        : _laptops
+                            .map((l) => ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  dense: true,
+                                  leading: const IconBox(
+                                    icon: Icons.laptop_mac_rounded,
+                                    size: 34,
+                                  ),
+                                  title: Text(
+                                    '${l.model} (#${l.laptopNumber})',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: p.textPrimary,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    '${l.cpu} · ${l.ram} · ${l.storage}',
+                                    style: credentialFont(
+                                      fontSize: 11.5,
+                                      color: p.textMuted,
+                                    ),
+                                  ),
+                                ))
+                            .toList(),
                   ),
-                  const SizedBox(height: 16),
-
-                  // Active Borrows
-                  FintechGroupedCard(
-                    title: 'Active Borrows (${_borrows.length})',
+                  TechnicalSectionCard(
+                    title: 'Active borrows (${_borrows.length})',
+                    showDividers: true,
                     children: _borrows.isEmpty
-                        ? [const Padding(padding: EdgeInsets.all(8), child: Text('No active gear borrows.'))]
-                        : _borrows.map((b) => ListTile(
-                              leading: const Icon(Icons.wifi_tethering_rounded, color: Colors.amber),
-                              title: Text('${b.deviceName} (#${b.deviceNumber})'),
-                              subtitle: Text('Due: ${b.dueDate ?? "Not specified"} • Out: ${b.outDate}'),
-                            )).toList(),
+                        ? [
+                            Text(
+                              'No active gear borrows',
+                              style: TextStyle(fontSize: 13, color: p.textMuted),
+                            ),
+                          ]
+                        : _borrows
+                            .map((b) => ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  dense: true,
+                                  leading: const IconBox(
+                                    icon: Icons.swap_horiz_rounded,
+                                    size: 34,
+                                  ),
+                                  title: Text(
+                                    '${b.deviceName} (#${b.deviceNumber})',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: p.textPrimary,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    'Due ${b.dueDate ?? "N/A"} · Out ${b.outDate}',
+                                    style: credentialFont(
+                                      fontSize: 11.5,
+                                      color: b.isOverdue()
+                                          ? p.negative
+                                          : p.textMuted,
+                                    ),
+                                  ),
+                                ))
+                            .toList(),
                   ),
-                  const SizedBox(height: 16),
-
-                  // Corporate Email Accounts
-                  FintechGroupedCard(
-                    title: 'Corporate Email Accounts (${_emails.length})',
+                  TechnicalSectionCard(
+                    title: 'Corporate emails (${_emails.length})',
+                    showDividers: true,
                     children: _emails.isEmpty
-                        ? [const Padding(padding: EdgeInsets.all(8), child: Text('No email accounts assigned.'))]
-                        : _emails.map((e) => ListTile(
-                              leading: const Icon(Icons.alternate_email_rounded),
-                              title: Text(e.email, style: credentialFont(fontSize: 13.5)),
-                              subtitle: const Text('Password: ••••••••'),
-                            )).toList(),
+                        ? [
+                            Text(
+                              'No email accounts assigned',
+                              style: TextStyle(fontSize: 13, color: p.textMuted),
+                            ),
+                          ]
+                        : _emails
+                            .map((e) => ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  dense: true,
+                                  leading: const IconBox(
+                                    icon: Icons.alternate_email_rounded,
+                                    size: 34,
+                                  ),
+                                  title: Text(
+                                    e.email,
+                                    style: credentialFont(
+                                      fontSize: 13,
+                                      color: p.textPrimary,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    'Password stored in vault',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: p.textMuted,
+                                    ),
+                                  ),
+                                ))
+                            .toList(),
                   ),
-                  const SizedBox(height: 16),
-
-                  // Custody Documents
-                  FintechGroupedCard(
-                    title: 'Custody Documents (${_custodyDocs.length})',
+                  TechnicalSectionCard(
+                    title: 'Custody documents (${_custodyDocs.length})',
+                    showDividers: true,
                     children: _custodyDocs.isEmpty
-                        ? [const Padding(padding: EdgeInsets.all(8), child: Text('No custody documents recorded.'))]
-                        : _custodyDocs.map((c) => ListTile(
-                              leading: const Icon(Icons.assignment_turned_in_rounded, color: Color(0xFF6366F1)),
-                              title: Text(c.documentNumber, style: credentialFont(fontSize: 13.5)),
-                              subtitle: Text('${c.handoverDate} • ${c.items.map((i) => i.deviceName).join(', ')}'),
-                              trailing: const Icon(Icons.chevron_right_rounded),
-                              onTap: () async {
-                                final nav = Navigator.of(context);
-                                final file = await CustodyPdfService.ensureCustodyPdfFile(c);
-                                if (!mounted) {
-                                  return;
-                                }
-                                nav.push(
-                                  MaterialPageRoute(
-                                    builder: (_) => DocumentViewerScreen(
-                                      title: '${c.documentNumber} • ${c.employeeName}',
-                                      filePath: file.path,
-                                      isPdf: true,
+                        ? [
+                            Text(
+                              'No custody documents recorded',
+                              style: TextStyle(fontSize: 13, color: p.textMuted),
+                            ),
+                          ]
+                        : _custodyDocs
+                            .map((c) => ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  dense: true,
+                                  leading: const IconBox(
+                                    icon: Icons.assignment_turned_in_outlined,
+                                    size: 34,
+                                  ),
+                                  title: Text(
+                                    c.documentNumber,
+                                    style: credentialFont(
+                                      fontSize: 13,
+                                      color: p.textPrimary,
                                     ),
                                   ),
-                                );
-                              },
-                            )).toList(),
+                                  subtitle: Text(
+                                    '${c.handoverDate} · ${c.items.map((i) => i.deviceName).join(', ')}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: p.textMuted,
+                                    ),
+                                  ),
+                                  trailing: Icon(
+                                    Icons.chevron_right_rounded,
+                                    size: 18,
+                                    color: p.textMuted,
+                                  ),
+                                  onTap: () async {
+                                    final nav = Navigator.of(context);
+                                    final file = await CustodyPdfService
+                                        .ensureCustodyPdfFile(c);
+                                    if (!mounted) {
+                                      return;
+                                    }
+                                    nav.push(
+                                      MaterialPageRoute(
+                                        builder: (_) => DocumentViewerScreen(
+                                          title:
+                                              '${c.documentNumber} · ${c.employeeName}',
+                                          filePath: file.path,
+                                          isPdf: true,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ))
+                            .toList(),
                   ),
-                  const SizedBox(height: 16),
-
-                  // Vault Documents
-                  FintechGroupedCard(
-                    title: 'Vault Documents (${_vaultDocs.length})',
+                  TechnicalSectionCard(
+                    title: 'Vault documents (${_vaultDocs.length})',
+                    showDividers: true,
                     children: _vaultDocs.isEmpty
-                        ? [const Padding(padding: EdgeInsets.all(8), child: Text('No vault documents linked.'))]
-                        : _vaultDocs.map((v) => ListTile(
-                              leading: Icon(
-                                v.isPdf ? Icons.picture_as_pdf_rounded : Icons.image_rounded,
-                                color: VaultDocument.colorForCategory(v.category),
-                              ),
-                              title: Text(v.title),
-                              subtitle: Text('${v.category} • ${v.formattedSize}'),
-                              trailing: const Icon(Icons.chevron_right_rounded),
-                              onTap: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => DocumentViewerScreen(
-                                      title: v.title,
-                                      filePath: v.filePath,
-                                      isPdf: v.isPdf,
+                        ? [
+                            Text(
+                              'No vault documents linked',
+                              style: TextStyle(fontSize: 13, color: p.textMuted),
+                            ),
+                          ]
+                        : _vaultDocs
+                            .map((v) => ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  dense: true,
+                                  leading: IconBox(
+                                    icon: v.isPdf
+                                        ? Icons.picture_as_pdf_outlined
+                                        : Icons.image_outlined,
+                                    size: 34,
+                                  ),
+                                  title: Text(
+                                    v.title,
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: p.textPrimary,
                                     ),
                                   ),
-                                );
-                              },
-                            )).toList(),
+                                  subtitle: Text(
+                                    '${v.category} · ${v.formattedSize}',
+                                    style: credentialFont(
+                                      fontSize: 11.5,
+                                      color: p.textMuted,
+                                    ),
+                                  ),
+                                  trailing: Icon(
+                                    Icons.chevron_right_rounded,
+                                    size: 18,
+                                    color: p.textMuted,
+                                  ),
+                                  onTap: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => DocumentViewerScreen(
+                                          title: v.title,
+                                          filePath: v.filePath,
+                                          isPdf: v.isPdf,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ))
+                            .toList(),
                   ),
-                  const SizedBox(height: 16),
-
-                  // Trouble Tickets History
-                  FintechGroupedCard(
-                    title: 'Reported Support Logs (${_tickets.length})',
+                  TechnicalSectionCard(
+                    title: 'Support tickets (${_tickets.length})',
+                    showDividers: true,
                     children: _tickets.isEmpty
-                        ? [const Padding(padding: EdgeInsets.all(8), child: Text('No support logs filed.'))]
-                        : _tickets.map((t) => ListTile(
-                              leading: Icon(
-                                t.state == 'Open' ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded,
-                                color: t.state == 'Open' ? Colors.redAccent : Colors.green,
-                              ),
-                              title: Text(t.problem),
-                              subtitle: Text('${t.date} • Priority: ${t.priority} • Status: ${t.state}'),
-                            )).toList(),
+                        ? [
+                            Text(
+                              'No support logs filed',
+                              style: TextStyle(fontSize: 13, color: p.textMuted),
+                            ),
+                          ]
+                        : _tickets
+                            .map((t) => ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  dense: true,
+                                  leading: Container(
+                                    width: 8,
+                                    height: 8,
+                                    decoration: BoxDecoration(
+                                      color: t.state == 'Open'
+                                          ? p.caution
+                                          : p.positive,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  title: Text(
+                                    t.problem,
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: p.textPrimary,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    '${t.date} · ${t.priority} · ${t.state}',
+                                    style: credentialFont(
+                                      fontSize: 11.5,
+                                      color: p.textMuted,
+                                    ),
+                                  ),
+                                ))
+                            .toList(),
                   ),
                 ],
               ),

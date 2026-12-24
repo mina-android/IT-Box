@@ -1,10 +1,10 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../database/database_helper.dart';
 import '../../models/electronic.dart';
-import '../../widgets/common_widgets.dart';
-import '../../widgets/selection_bottom_bar.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/common_widgets.dart';
+import '../home_screen.dart' show HomeShellScope;
 import 'electronic_form_screen.dart';
 
 class ElectronicsScreen extends StatefulWidget {
@@ -14,7 +14,8 @@ class ElectronicsScreen extends StatefulWidget {
   State<ElectronicsScreen> createState() => _ElectronicsScreenState();
 }
 
-class _ElectronicsScreenState extends State<ElectronicsScreen> with AutomaticKeepAliveClientMixin {
+class _ElectronicsScreenState extends State<ElectronicsScreen>
+    with AutomaticKeepAliveClientMixin {
   final _db = DatabaseHelper();
   StreamSubscription<List<Electronic>>? _sub;
   final _search = TextEditingController();
@@ -31,6 +32,12 @@ class _ElectronicsScreenState extends State<ElectronicsScreen> with AutomaticKee
   @override
   void initState() {
     super.initState();
+    final cached = _db.cachedElectronics;
+    if (cached != null) {
+      _all = cached;
+      _filtered = List.from(cached);
+      _loading = false;
+    }
     _sub = _db.watchElectronics().listen((list) {
       if (mounted) {
         setState(() {
@@ -39,7 +46,8 @@ class _ElectronicsScreenState extends State<ElectronicsScreen> with AutomaticKee
           _loading = false;
         });
         if (!_handledInitial && widget.initialItemId != null) {
-          final match = list.where((e) => e.id == widget.initialItemId).firstOrNull;
+          final match =
+              list.where((e) => e.id == widget.initialItemId).firstOrNull;
           if (match != null) {
             _handledInitial = true;
             WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -156,7 +164,9 @@ class _ElectronicsScreenState extends State<ElectronicsScreen> with AutomaticKee
 
   Future<void> _delete(Electronic e, {bool confirm = true}) async {
     final isBorrowed = await _db.isDeviceBorrowed('electronic', e.id!);
-    if (!mounted) return;
+    if (!mounted) {
+      return;
+    }
     if (isBorrowed) {
       showSnack(
         context,
@@ -186,35 +196,84 @@ class _ElectronicsScreenState extends State<ElectronicsScreen> with AutomaticKee
       }
       _load();
     } catch (err) {
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       showSnack(context, 'Error deleting device: $err', error: true);
     }
   }
 
   void _showDetail(Electronic e) {
-    showFintechBottomSheet(
+    final p = TechnicalPalette.of(context);
+    final borrowed = e.status == 'Borrowed';
+    showTechnicalInspectorSheet(
       context: context,
-      child: _ElectronicDetailSheet(
-        electronic: e,
-        onEdit: () {
-          Navigator.pop(context);
-          _openForm(e);
-        },
-        onDelete: () {
-          Navigator.pop(context);
-          _delete(e);
-        },
-      ),
+      tag: '#${e.deviceNumber}',
+      title: e.deviceName,
+      statusDotColor: borrowed ? p.caution : p.positive,
+      statusLabel: e.status,
+      rows: [
+        TechnicalSpecRow(label: 'Device Tag', value: e.deviceNumber, monospace: true, copyable: true),
+        TechnicalSpecRow(label: 'Device Name', value: e.deviceName),
+        TechnicalSpecRow(label: 'Specifications', value: e.details),
+        TechnicalSpecRow(
+          label: 'Borrowable',
+          value: e.excludeFromBorrowing ? 'No (Office Only)' : 'Yes',
+        ),
+      ],
+      actions: [
+        TechnicalInspectorAction(
+          label: 'Edit',
+          icon: Icons.edit_outlined,
+          isPrimary: true,
+          onPressed: () {
+            Navigator.pop(context);
+            _openForm(e);
+          },
+        ),
+        TechnicalInspectorAction(
+          label: 'Delete',
+          icon: Icons.delete_outline_rounded,
+          isDestructive: true,
+          onPressed: () {
+            Navigator.pop(context);
+            _delete(e);
+          },
+        ),
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final p = TechnicalPalette.of(context);
+    final shellInset = HomeShellScope.of(context);
+    final isEmbedded = shellInset > 0;
+
     return Scaffold(
+      appBar: isEmbedded
+          ? null
+          : const TechnicalAppBar(title: 'Electronics', subtitle: 'Peripherals & gear'),
       body: Column(
         children: [
-          SearchBar2(controller: _search, hint: 'Search gadgets, screens, peripherals...'),
+          TechnicalSearchSelectionBar(
+            controller: _search,
+            hint: 'Search gadgets, screens, peripherals...',
+            selectionActive: _isSelectionMode,
+            selectedCount: _selectedIds.length,
+            totalCount: _filtered.length,
+            onClearSelection: () => setState(() => _selectedIds.clear()),
+            onDeleteSelected: _bulkDelete,
+            onSelectAll: () {
+              setState(() {
+                _selectedIds.addAll(
+                  _filtered.where((e) => e.id != null).map((e) => e.id!),
+                );
+              });
+            },
+            onDeselectAll: () => setState(() => _selectedIds.clear()),
+          ),
           Expanded(
             child: _loading
                 ? const ShimmerListLoader()
@@ -222,42 +281,45 @@ class _ElectronicsScreenState extends State<ElectronicsScreen> with AutomaticKee
                     ? EmptyState(
                         icon: Icons.devices_other_rounded,
                         title: _search.text.isEmpty
-                            ? 'No Electronics Yet'
-                            : 'No Results',
+                            ? 'No electronics yet'
+                            : 'No results',
                         subtitle: _search.text.isEmpty
-                            ? 'Tap + to register other electronics'
+                            ? 'Tap + to register electronics'
                             : 'Try a different search',
                       )
                     : GridView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          6,
+                          16,
+                          isEmbedded ? shellInset : 92,
+                        ),
                         gridDelegate:
                             const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 2,
-                          crossAxisSpacing: 10,
-                          mainAxisSpacing: 10,
-                          childAspectRatio: 1.32,
+                          crossAxisSpacing: 8,
+                          mainAxisSpacing: 8,
+                          childAspectRatio: 1.08,
                         ),
                         itemCount: _filtered.length,
                         itemBuilder: (_, i) {
                           final e = _filtered[i];
                           final isSelected = _selectedIds.contains(e.id);
+                          final borrowed = e.status == 'Borrowed';
                           return SlideInAndFade(
                             index: i,
-                            child: InventoryGridCard(
+                            child: TechnicalGridCard(
+                              tag: '#${e.deviceNumber}',
+                              title: e.deviceName,
+                              spec: e.details.isNotEmpty ? e.details : null,
+                              footer: e.status,
+                              statusDotColor: borrowed ? p.caution : p.positive,
                               selected: isSelected,
+                              selectionMode: _isSelectionMode,
                               onTap: _isSelectionMode
                                   ? () => _toggleSelection(e.id!)
                                   : () => _showDetail(e),
                               onLongPress: () => _toggleSelection(e.id!),
-                              leading: const IconBox(
-                                icon: Icons.devices_other_rounded,
-                                color: AppColors.electronicColor,
-                                size: 36,
-                              ),
-                              badge: StatusBadge(e.status),
-                              title: e.deviceName,
-                              subtitle: '# ${e.deviceNumber}',
-                              extra: e.details.isNotEmpty ? e.details : null,
                             ),
                           );
                         },
@@ -265,158 +327,14 @@ class _ElectronicsScreenState extends State<ElectronicsScreen> with AutomaticKee
           ),
         ],
       ),
-      floatingActionButton: _isSelectionMode
-          ? null
-          : Padding(
-              padding: const EdgeInsets.only(bottom: 80),
-              child: FintechFab(
+      floatingActionButton: (!isEmbedded && !_isSelectionMode)
+          ? SmoothExitFab(
+              child: TechnicalFab(
                 onPressed: () => _openForm(),
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? const Color(0xFF81C784)
-                    : const Color(0xFF2E7D32),
-                tooltip: 'Add Device',
+                tooltip: 'Add electronic',
               ),
-            ),
-      bottomNavigationBar: _isSelectionMode
-          ? SelectionBottomBar(
-              selectedCount: _selectedIds.length,
-              totalCount: _filtered.length,
-              onSelectAll: () {
-                setState(() {
-                  _selectedIds.addAll(_filtered.where((e) => e.id != null).map((e) => e.id!));
-                });
-              },
-              onDeselectAll: () => setState(() => _selectedIds.clear()),
-              onClose: () => setState(() => _selectedIds.clear()),
-              onDelete: _bulkDelete,
             )
           : null,
-    );
-  }
-}
-
-class _ElectronicDetailSheet extends StatelessWidget {
-  final Electronic electronic;
-  final VoidCallback onEdit, onDelete;
-  const _ElectronicDetailSheet({
-    required this.electronic,
-    required this.onEdit,
-    required this.onDelete,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final e = electronic;
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const IconBox(
-                icon: Icons.devices_other_rounded,
-                color: AppColors.electronicColor,
-                size: 50,
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      e.deviceName,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 18,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '# ${e.deviceNumber}',
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurface
-                            .withValues(alpha: 0.6),
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              StatusBadge(e.status),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: onEdit,
-                  icon: const Icon(Icons.edit_outlined, size: 16),
-                  label: const Text('Edit Details'),
-                  style: OutlinedButton.styleFrom(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: onDelete,
-                  icon: Icon(Icons.delete_outline_rounded,
-                      size: 16, color: theme.colorScheme.error),
-                  label: Text('Delete',
-                      style: TextStyle(color: theme.colorScheme.error)),
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(
-                      color: theme.colorScheme.error.withValues(alpha: 0.35),
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          const SectionLabel('DEVICE SPECIFICATIONS & DETAILS'),
-          FintechGroupedCard(
-            children: [
-              DetailRow(
-                label: 'Device Tag',
-                value: e.deviceNumber,
-                icon: Icons.tag_rounded,
-                copyable: true,
-              ),
-              DetailRow(
-                label: 'Device Name',
-                value: e.deviceName,
-                icon: Icons.devices_other_rounded,
-              ),
-              if (e.details.isNotEmpty)
-                DetailRow(
-                  label: 'Specifications',
-                  value: e.details,
-                  icon: Icons.info_outline_rounded,
-                ),
-              DetailRow(
-                label: 'Borrowable',
-                value: e.excludeFromBorrowing ? 'No (Office Only)' : 'Yes (Available to borrow)',
-                icon: Icons.swap_horiz_rounded,
-              ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 }

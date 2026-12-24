@@ -35,7 +35,9 @@ import '../services/currency_service.dart';
 import '../services/theme_service.dart';
 import '../services/ticket_reminder_service.dart';
 import '../services/notification_service.dart';
+import '../services/backup_builder.dart';
 import '../services/backup_crypto_service.dart';
+import '../services/backup_validator.dart';
 import '../services/document_storage_service.dart';
 
 class TableNotifier extends ChangeNotifier {
@@ -92,6 +94,65 @@ class DatabaseHelper extends ChangeNotifier {
   final Set<String> _dirtyTables = {};
   Timer? _debounceTimer;
   final StreamController<void> _dbSwitchController = StreamController<void>.broadcast();
+  final Map<String, Object> _cache = {};
+
+  void clearCache() => _cache.clear();
+
+  Map<String, int>? get cachedCounts => _cache['counts'] as Map<String, int>?;
+  List<Laptop>? get cachedLaptops => _cache['laptops'] as List<Laptop>?;
+  List<NetworkDevice>? get cachedNetworkDevices => _cache['network_devices'] as List<NetworkDevice>?;
+  List<MiFi>? get cachedMiFis => _cache['mifis'] as List<MiFi>?;
+  List<AccessPoint>? get cachedAccessPoints => _cache['access_points'] as List<AccessPoint>?;
+  List<Printer>? get cachedPrinters => _cache['printers'] as List<Printer>?;
+  List<Electronic>? get cachedElectronics => _cache['electronics'] as List<Electronic>?;
+  List<OtherDevice>? get cachedOtherDevices => _cache['other_devices'] as List<OtherDevice>?;
+  List<Employee>? get cachedEmployees => _cache['employees'] as List<Employee>?;
+  List<BorrowLog>? get cachedBorrowLogs => _cache['borrow_logs'] as List<BorrowLog>?;
+  List<LogEntry>? get cachedLogEntries => _cache['log_entries'] as List<LogEntry>?;
+  List<Expense>? get cachedExpenses => _cache['expenses'] as List<Expense>?;
+  List<Bill>? get cachedBills => _cache['bills'] as List<Bill>?;
+  List<Subscription>? get cachedSubscriptions => _cache['subscriptions'] as List<Subscription>?;
+  List<EmailAccount>? get cachedEmailAccounts => _cache['email_accounts'] as List<EmailAccount>?;
+  List<WifiNetwork>? get cachedWifiNetworks => _cache['wifi_networks'] as List<WifiNetwork>?;
+  List<AccountPassword>? get cachedAccountPasswords => _cache['account_passwords'] as List<AccountPassword>?;
+  List<VendorContact>? get cachedVendorContacts => _cache['vendor_contacts'] as List<VendorContact>?;
+  List<CustodyDocument>? get cachedCustodyDocuments => _cache['custody_documents'] as List<CustodyDocument>?;
+  List<VaultDocument>? get cachedVaultDocuments => _cache['vault_documents'] as List<VaultDocument>?;
+  List<Map<String, dynamic>>? get cachedStaticIps => _cache['static_ips'] as List<Map<String, dynamic>>?;
+  List<Map<String, dynamic>>? get cachedAuditActivities => _cache['audit_activities'] as List<Map<String, dynamic>>?;
+  List<Map<String, dynamic>>? get cachedMaintenanceLogs => _cache['maintenance_logs'] as List<Map<String, dynamic>>?;
+
+  /// Preloads all table snapshots in parallel without blocking app startup so
+  /// every tab and screen renders real data immediately on frame 1.
+  Future<void> warmCache() async {
+    try {
+      await Future.wait([
+        getCounts(),
+        getLaptops(),
+        getNetworkDevices(),
+        getMiFis(),
+        getAccessPoints(),
+        getPrinters(),
+        getElectronics(),
+        getOtherDevices(),
+        getEmployees(),
+        getBorrowLogs(),
+        getLogEntries(),
+        getExpenses(),
+        getBills(),
+        getSubscriptions(),
+        getEmailAccounts(),
+        getWifiNetworks(),
+        getAccountPasswords(),
+        getVendorContacts(),
+        getCustodyDocuments(),
+        getVaultDocuments(),
+        getStaticIps(),
+        getAuditActivities(limit: 300),
+        getAllMaintenanceLogs(),
+      ]);
+    } catch (_) {}
+  }
 
   Stream<T> _watchSwitchable<T>(Stream<T> Function() streamFactory) {
     late StreamController<T> controller;
@@ -130,6 +191,7 @@ class DatabaseHelper extends ChangeNotifier {
   /// Called after switching the active organization database instance.
   /// Re-binds all active watch*() streams and notifies every table listener without restart.
   Future<void> onDatabaseSwitched() async {
+    _cache.clear();
     await syncDeviceStatuses();
     _dbSwitchController.add(null);
     for (final notifier in _tableNotifiers.values) {
@@ -784,14 +846,20 @@ class DatabaseHelper extends ChangeNotifier {
     final query = drift.select(drift.laptops)
       ..orderBy([(tbl) => OrderingTerm.asc(tbl.laptopNumber)]);
     final rows = await query.get();
-    return rows.map(_laptopFromEntry).toList();
+    final list = rows.map(_laptopFromEntry).toList();
+    _cache['laptops'] = list;
+    return list;
   }
 
   Stream<List<Laptop>> watchLaptops() {
     return _watchSwitchable(() {
       final query = drift.select(drift.laptops)
         ..orderBy([(tbl) => OrderingTerm.asc(tbl.laptopNumber)]);
-      return query.watch().map((rows) => rows.map(_laptopFromEntry).toList());
+      return query.watch().map((rows) {
+        final list = rows.map(_laptopFromEntry).toList();
+        _cache['laptops'] = list;
+        return list;
+      });
     });
   }
 
@@ -827,14 +895,20 @@ class DatabaseHelper extends ChangeNotifier {
     final query = drift.select(drift.networkDevices)
       ..orderBy([(tbl) => OrderingTerm.asc(tbl.deviceNumber)]);
     final rows = await query.get();
-    return rows.map(_networkDeviceFromEntry).toList();
+    final list = rows.map(_networkDeviceFromEntry).toList();
+    _cache['network_devices'] = list;
+    return list;
   }
 
   Stream<List<NetworkDevice>> watchNetworkDevices() {
     return _watchSwitchable(() {
       final query = drift.select(drift.networkDevices)
         ..orderBy([(tbl) => OrderingTerm.asc(tbl.deviceNumber)]);
-      return query.watch().map((rows) => rows.map(_networkDeviceFromEntry).toList());
+      return query.watch().map((rows) {
+        final list = rows.map(_networkDeviceFromEntry).toList();
+        _cache['network_devices'] = list;
+        return list;
+      });
     });
   }
 
@@ -871,7 +945,9 @@ class DatabaseHelper extends ChangeNotifier {
     final query = drift.select(drift.printers)
       ..orderBy([(tbl) => OrderingTerm.asc(tbl.printerNumber)]);
     final rows = await query.get();
-    return rows.map(_printerFromEntry).toList();
+    final list = rows.map(_printerFromEntry).toList();
+    _cache['printers'] = list;
+    return list;
   }
 
   Future<int> updatePrinter(Printer p) async {
@@ -899,14 +975,20 @@ class DatabaseHelper extends ChangeNotifier {
     final query = drift.select(drift.electronics)
       ..orderBy([(tbl) => OrderingTerm.asc(tbl.deviceNumber)]);
     final rows = await query.get();
-    return rows.map(_electronicFromEntry).toList();
+    final list = rows.map(_electronicFromEntry).toList();
+    _cache['electronics'] = list;
+    return list;
   }
 
   Stream<List<Electronic>> watchElectronics() {
     return _watchSwitchable(() {
       final query = drift.select(drift.electronics)
         ..orderBy([(tbl) => OrderingTerm.asc(tbl.deviceNumber)]);
-      return query.watch().map((rows) => rows.map(_electronicFromEntry).toList());
+      return query.watch().map((rows) {
+        final list = rows.map(_electronicFromEntry).toList();
+        _cache['electronics'] = list;
+        return list;
+      });
     });
   }
 
@@ -992,7 +1074,9 @@ class DatabaseHelper extends ChangeNotifier {
     final query = drift.select(drift.employees)
       ..orderBy([(tbl) => OrderingTerm.asc(tbl.name)]);
     final rows = await query.get();
-    return rows.map(_employeeFromEntry).toList();
+    final list = rows.map(_employeeFromEntry).toList();
+    _cache['employees'] = list;
+    return list;
   }
 
   Stream<List<Employee>> watchEmployees({String? search}) {
@@ -1082,14 +1166,20 @@ class DatabaseHelper extends ChangeNotifier {
     final query = drift.select(drift.mifis)
       ..orderBy([(tbl) => OrderingTerm.asc(tbl.deviceNumber)]);
     final rows = await query.get();
-    return rows.map(_mifiFromEntry).toList();
+    final list = rows.map(_mifiFromEntry).toList();
+    _cache['mifis'] = list;
+    return list;
   }
 
   Stream<List<MiFi>> watchMiFis() {
     return _watchSwitchable(() {
       final query = drift.select(drift.mifis)
         ..orderBy([(tbl) => OrderingTerm.asc(tbl.deviceNumber)]);
-      return query.watch().map((rows) => rows.map(_mifiFromEntry).toList());
+      return query.watch().map((rows) {
+        final list = rows.map(_mifiFromEntry).toList();
+        _cache['mifis'] = list;
+        return list;
+      });
     });
   }
 
@@ -1217,7 +1307,11 @@ class DatabaseHelper extends ChangeNotifier {
       (tbl) => OrderingTerm.desc(tbl.id),
     ]);
     final rows = await query.get();
-    return rows.map(_borrowLogFromEntry).toList();
+    final list = rows.map(_borrowLogFromEntry).toList();
+    if (activeOnly == null) {
+      _cache['borrow_logs'] = list;
+    }
+    return list;
   }
 
   Stream<List<BorrowLog>> watchBorrowLogs({bool? activeOnly}) {
@@ -1368,7 +1462,11 @@ class DatabaseHelper extends ChangeNotifier {
     }
     query.orderBy([(tbl) => OrderingTerm.desc(tbl.date), (tbl) => OrderingTerm.desc(tbl.id)]);
     final rows = await query.get();
-    return rows.map(_expenseFromEntry).toList();
+    final list = rows.map(_expenseFromEntry).toList();
+    if (year == null && month == null) {
+      _cache['expenses'] = list;
+    }
+    return list;
   }
 
   Future<int> updateExpense(Expense e) async {
@@ -1450,7 +1548,9 @@ class DatabaseHelper extends ChangeNotifier {
     final query = drift.select(drift.bills)
       ..orderBy([(tbl) => OrderingTerm.asc(tbl.person)]);
     final rows = await query.get();
-    return rows.map(_billFromEntry).toList();
+    final list = rows.map(_billFromEntry).toList();
+    _cache['bills'] = list;
+    return list;
   }
 
   Future<int> updateBill(Bill b) async {
@@ -1492,7 +1592,9 @@ class DatabaseHelper extends ChangeNotifier {
     final query = drift.select(drift.emailAccounts)
       ..orderBy([(tbl) => OrderingTerm.asc(tbl.email)]);
     final rows = await query.get();
-    return rows.map(_emailAccountFromEntry).toList();
+    final list = rows.map(_emailAccountFromEntry).toList();
+    _cache['email_accounts'] = list;
+    return list;
   }
 
   Future<int> updateEmailAccount(EmailAccount a) async {
@@ -1530,7 +1632,11 @@ class DatabaseHelper extends ChangeNotifier {
     }
     query.orderBy([(tbl) => OrderingTerm.desc(tbl.date), (tbl) => OrderingTerm.desc(tbl.id)]);
     final rows = await query.get();
-    return rows.map(_logEntryFromEntry).toList();
+    final list = rows.map(_logEntryFromEntry).toList();
+    if ((stateFilter == null || stateFilter == 'All') && year == null && month == null) {
+      _cache['log_entries'] = list;
+    }
+    return list;
   }
 
   Stream<List<LogEntry>> watchLogEntries({String? stateFilter, int? year, int? month}) {
@@ -1604,7 +1710,9 @@ class DatabaseHelper extends ChangeNotifier {
     final query = drift.select(drift.subscriptions)
       ..orderBy([(tbl) => OrderingTerm.asc(tbl.service)]);
     final rows = await query.get();
-    return rows.map(_subscriptionFromEntry).toList();
+    final list = rows.map(_subscriptionFromEntry).toList();
+    _cache['subscriptions'] = list;
+    return list;
   }
 
   Future<int> updateSubscription(Subscription s) async {
@@ -1631,7 +1739,9 @@ class DatabaseHelper extends ChangeNotifier {
     final query = drift.select(drift.accessPoints)
       ..orderBy([(tbl) => OrderingTerm.asc(tbl.deviceNumber)]);
     final rows = await query.get();
-    return rows.map(_accessPointFromEntry).toList();
+    final list = rows.map(_accessPointFromEntry).toList();
+    _cache['access_points'] = list;
+    return list;
   }
 
   Future<int> updateAccessPoint(AccessPoint a) async {
@@ -1658,7 +1768,9 @@ class DatabaseHelper extends ChangeNotifier {
     final query = drift.select(drift.wifiNetworks)
       ..orderBy([(tbl) => OrderingTerm.asc(tbl.networkName)]);
     final rows = await query.get();
-    return rows.map(_wifiNetworkFromEntry).toList();
+    final list = rows.map(_wifiNetworkFromEntry).toList();
+    _cache['wifi_networks'] = list;
+    return list;
   }
 
   Future<int> updateWifiNetwork(WifiNetwork w) async {
@@ -1685,7 +1797,9 @@ class DatabaseHelper extends ChangeNotifier {
     final query = drift.select(drift.accountPasswords)
       ..orderBy([(tbl) => OrderingTerm.asc(tbl.platform)]);
     final rows = await query.get();
-    return rows.map(_accountPasswordFromEntry).toList();
+    final list = rows.map(_accountPasswordFromEntry).toList();
+    _cache['account_passwords'] = list;
+    return list;
   }
 
   Future<int> updateAccountPassword(AccountPassword a) async {
@@ -1712,7 +1826,9 @@ class DatabaseHelper extends ChangeNotifier {
     final query = drift.select(drift.otherDevices)
       ..orderBy([(tbl) => OrderingTerm.asc(tbl.deviceName)]);
     final rows = await query.get();
-    return rows.map(_otherDeviceFromEntry).toList();
+    final list = rows.map(_otherDeviceFromEntry).toList();
+    _cache['other_devices'] = list;
+    return list;
   }
 
   Future<int> updateOtherDevice(OtherDevice d) async {
@@ -1742,7 +1858,11 @@ class DatabaseHelper extends ChangeNotifier {
     }
     query.orderBy([(tbl) => OrderingTerm.asc(tbl.name)]);
     final rows = await query.get();
-    return rows.map(_vendorContactFromEntry).toList();
+    final list = rows.map(_vendorContactFromEntry).toList();
+    if (contactType == null || contactType.isEmpty || contactType == 'All') {
+      _cache['vendor_contacts'] = list;
+    }
+    return list;
   }
 
   Future<int> updateVendorContact(VendorContact v) async {
@@ -1803,18 +1923,48 @@ class DatabaseHelper extends ChangeNotifier {
     return id;
   }
 
+  /// Computes the next sequential custody document number for the active organization
+  /// (e.g. `CUS-0001`, `CUS-0002`, ...), advancing past the highest existing sequential
+  /// suffix or total existing document count.
+  Future<int> getNextCustodySequenceNumber() async {
+    final rows = await drift.select(drift.custodyDocuments).get();
+    int maxSeq = rows.length;
+    final seqRegex = RegExp(r'^CUS-(\d+)$', caseSensitive: false);
+    for (final row in rows) {
+      final match = seqRegex.firstMatch(row.documentNumber.trim());
+      if (match != null) {
+        final parsed = int.tryParse(match.group(1)!) ?? 0;
+        if (parsed > maxSeq) {
+          maxSeq = parsed;
+        }
+      }
+    }
+    return maxSeq + 1;
+  }
+
+  Future<String> generateNextCustodyDocumentNumber() async {
+    final seq = await getNextCustodySequenceNumber();
+    return CustodyDocument.generateDocumentNumber(sequence: seq);
+  }
+
   Future<List<CustodyDocument>> getCustodyDocuments() async {
     final query = drift.select(drift.custodyDocuments)
       ..orderBy([(tbl) => OrderingTerm.desc(tbl.id)]);
     final rows = await query.get();
-    return rows.map(_custodyDocumentFromEntry).toList();
+    final list = rows.map(_custodyDocumentFromEntry).toList();
+    _cache['custody_documents'] = list;
+    return list;
   }
 
   Stream<List<CustodyDocument>> watchCustodyDocuments() {
     return _watchSwitchable(() {
       final query = drift.select(drift.custodyDocuments)
         ..orderBy([(tbl) => OrderingTerm.desc(tbl.id)]);
-      return query.watch().map((rows) => rows.map(_custodyDocumentFromEntry).toList());
+      return query.watch().map((rows) {
+        final list = rows.map(_custodyDocumentFromEntry).toList();
+        _cache['custody_documents'] = list;
+        return list;
+      });
     });
   }
 
@@ -1872,14 +2022,20 @@ class DatabaseHelper extends ChangeNotifier {
     final query = drift.select(drift.vaultDocuments)
       ..orderBy([(tbl) => OrderingTerm.desc(tbl.id)]);
     final rows = await query.get();
-    return rows.map(_vaultDocumentFromEntry).toList();
+    final list = rows.map(_vaultDocumentFromEntry).toList();
+    _cache['vault_documents'] = list;
+    return list;
   }
 
   Stream<List<VaultDocument>> watchVaultDocuments() {
     return _watchSwitchable(() {
       final query = drift.select(drift.vaultDocuments)
         ..orderBy([(tbl) => OrderingTerm.desc(tbl.id)]);
-      return query.watch().map((rows) => rows.map(_vaultDocumentFromEntry).toList());
+      return query.watch().map((rows) {
+        final list = rows.map(_vaultDocumentFromEntry).toList();
+        _cache['vault_documents'] = list;
+        return list;
+      });
     });
   }
 
@@ -1941,7 +2097,9 @@ class DatabaseHelper extends ChangeNotifier {
     final query = drift.select(drift.deviceMaintenanceLogs)
       ..orderBy([(tbl) => OrderingTerm.desc(tbl.date), (tbl) => OrderingTerm.desc(tbl.id)]);
     final rows = await query.get();
-    return rows.map(_maintenanceEntryToMap).toList();
+    final list = rows.map(_maintenanceEntryToMap).toList();
+    _cache['maintenance_logs'] = list;
+    return list;
   }
 
   Future<int> deleteMaintenanceLog(int id) async {
@@ -1960,7 +2118,9 @@ class DatabaseHelper extends ChangeNotifier {
   Future<List<Map<String, dynamic>>> getStaticIps() async {
     final query = drift.select(drift.staticIps)..orderBy([(tbl) => OrderingTerm.asc(tbl.ipAddress)]);
     final rows = await query.get();
-    return rows.map(_staticIpEntryToMap).toList();
+    final list = rows.map(_staticIpEntryToMap).toList();
+    _cache['static_ips'] = list;
+    return list;
   }
 
   Future<int> updateStaticIp(Map<String, dynamic> ip, int id) async {
@@ -2035,7 +2195,20 @@ class DatabaseHelper extends ChangeNotifier {
       ..orderBy([(tbl) => OrderingTerm.desc(tbl.id)])
       ..limit(limit);
     final rows = await query.get();
-    return rows.map(_auditActivityEntryToMap).toList();
+    final list = rows.map(_auditActivityEntryToMap).toList();
+    _cache['audit_activities'] = list;
+    return list;
+  }
+
+  Future<int> deleteAuditActivities(List<int> ids) async {
+    if (ids.isEmpty) {
+      return 0;
+    }
+    final count = await (drift.delete(drift.auditActivities)
+          ..where((tbl) => tbl.id.isIn(ids)))
+        .go();
+    notifyTableChanged('audit_activities');
+    return count;
   }
 
   Future<int> clearAuditActivities() async {
@@ -2177,7 +2350,7 @@ class DatabaseHelper extends ChangeNotifier {
       }
     }
 
-    String appVer = '1.2.0+7';
+    String appVer = '2.0.0+9';
     try {
       final info = await PackageInfo.fromPlatform();
       if (info.version.isNotEmpty) {
@@ -2222,6 +2395,319 @@ class DatabaseHelper extends ChangeNotifier {
     }
 
     return finalPlaintext;
+  }
+
+  /// Exports a self-contained Expensy-aligned `.zip` backup (or compact binary
+  /// `ITBOX_ENC_V1` `.enc` wrapping the `.zip` bytes when [password] is set).
+  /// Bundles `backup.json` + raw `vault/`, `receipts/`, `custody/`, and `branding/`.
+  Future<BackupArtifact> exportBackupArtifact({
+    String? password,
+    bool includeAttachments = true,
+    Set<String>? selectedTables,
+    bool includePrefs = true,
+    String? organizationId,
+    String namePrefix = 'itbox_backup',
+    DateTime? now,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final orgId = (organizationId != null && organizationId.isNotEmpty)
+        ? organizationId
+        : CompanyService().activeOrganizationId;
+    final isDefaultOrg = orgId.isEmpty || orgId == 'default';
+    final chassisJson = prefs.getString(scopedSwitchChassisKey(orgId)) ??
+        (isDefaultOrg ? prefs.getString('custom_switch_patch_chassis_v1') : null) ??
+        '';
+    final currencyCode = prefs.getString(
+          isDefaultOrg ? 'app_currency_code' : 'app_currency_code_$orgId',
+        ) ??
+        (isDefaultOrg ? prefs.getString('app_currency_code') : null) ??
+        'EGP';
+
+    Uint8List? logoBytes;
+    String logoExt = 'png';
+    if (includePrefs && CompanyService().hasLogo) {
+      final logoFile = File(CompanyService().logoPath);
+      if (logoFile.existsSync()) {
+        try {
+          logoBytes = await logoFile.readAsBytes();
+          final ext = p.extension(logoFile.path).replaceFirst('.', '');
+          if (ext.isNotEmpty) {
+            logoExt = ext;
+          }
+        } catch (_) {}
+      }
+    }
+
+    final targetTables = selectedTables != null
+        ? allBackupTables.where((t) => selectedTables.contains(t)).toList()
+        : allBackupTables;
+
+    final tableManifest = <String, int>{};
+    final tableData = <String, dynamic>{};
+    final queriedResults = await Future.wait(targetTables.map((t) => query(t)));
+    for (int i = 0; i < targetTables.length; i++) {
+      final t = targetTables[i];
+      final rows = queriedResults[i];
+      tableData[t] = rows;
+      tableManifest[t] = rows.length;
+    }
+
+    final vaultFiles = <String, Uint8List>{};
+    final receiptFiles = <String, Uint8List>{};
+    final custodyFiles = <String, Uint8List>{};
+    if (includeAttachments) {
+      await _collectFilesBytes(tableData['vault_documents'], 'file_path', vaultFiles);
+      await _collectFilesBytes(tableData['expenses'], 'receipt_path', receiptFiles);
+      await _collectFilesBytes(tableData['custody_documents'], 'file_path', custodyFiles);
+    }
+
+    String appVer = '2.0.0+9';
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (info.version.isNotEmpty) {
+        appVer = '${info.version}+${info.buildNumber}';
+      }
+    } catch (_) {}
+
+    final payload = <String, dynamic>{
+      'version': AppDatabase.currentVersion,
+      'app_version': appVer,
+      'platform': Platform.operatingSystem,
+      'company_name': CompanyService().name,
+      if (selectedTables != null) 'selective': true,
+      'manifest': tableManifest,
+      if (includePrefs)
+        'prefs': {
+          'custom_switch_patch_chassis_v1': chassisJson,
+          'currency_code': currencyCode,
+          'themeMode': ThemeService().themeMode,
+          'neutralRamp': ThemeService().neutralRamp,
+          'themeSeed': ThemeService().neutralRamp,
+          'appFont': ThemeService().appFont,
+          'amoledSurfaces': ThemeService().amoledSurfaces,
+          'dynamicColorEnabled': false,
+          'ticket_reminders_enabled': TicketReminderService().enabled,
+          'ticket_reminders_days': TicketReminderService().days,
+          'ticket_reminders_times': TicketReminderService().times,
+        },
+      ...tableData,
+    };
+
+    return BackupBuilder.buildArtifact(
+      data: payload,
+      vaultFiles: vaultFiles,
+      receiptFiles: receiptFiles,
+      custodyFiles: custodyFiles,
+      logoBytes: logoBytes,
+      logoExt: logoExt,
+      password: password,
+      namePrefix: namePrefix,
+      now: now,
+    );
+  }
+
+  Future<void> _collectFilesBytes(
+    dynamic rawRows,
+    String pathColumn,
+    Map<String, Uint8List> dest,
+  ) async {
+    if (rawRows is! List) {
+      return;
+    }
+    for (final row in rawRows) {
+      if (row is! Map) {
+        continue;
+      }
+      final pathStr = row[pathColumn]?.toString() ?? '';
+      if (pathStr.isEmpty) {
+        continue;
+      }
+      final f = File(pathStr);
+      if (await f.exists()) {
+        try {
+          dest[p.basename(pathStr)] = await f.readAsBytes();
+        } catch (_) {}
+      }
+    }
+  }
+
+  /// Inspects raw backup bytes (compact binary `ITBOX_ENC_V1` `.enc`, `.zip`,
+  /// legacy JSON-envelope `.itbox.enc`, or legacy plaintext `.json`).
+  Future<RestorePreview> inspectBackupBytes(
+    List<int> rawBytes, {
+    String? passphrase,
+  }) async {
+    List<int> workingBytes = rawBytes;
+    if (BackupCryptoService.isBinaryEncryptedBytes(workingBytes)) {
+      if (passphrase == null || passphrase.isEmpty) {
+        return const RestorePreview(
+          isValid: false,
+          schemaVersion: 0,
+          isSelective: false,
+          tableCounts: {},
+          warnings: [],
+          orphanCount: 0,
+          errorMessage: 'PASSWORD_REQUIRED',
+        );
+      }
+      workingBytes = await BackupCryptoService.decryptBytes(
+        bytes: workingBytes,
+        password: passphrase,
+      );
+    }
+
+    if (BackupBuilder.isZipBytes(workingBytes)) {
+      final unpacked = BackupBuilder.unpackZipBytes(workingBytes);
+      final decoded = jsonDecode(unpacked.jsonStr) as Map<String, dynamic>;
+      return BackupValidator.validate(
+        decoded,
+        vaultFileCount: unpacked.vaultFiles.length,
+        receiptFileCount: unpacked.receiptFiles.length,
+        custodyFileCount: unpacked.custodyFiles.length,
+      );
+    }
+
+    // Legacy JSON or JSON-envelope .itbox.enc fallback
+    final rawText = utf8.decode(workingBytes);
+    final crypto = BackupCryptoService();
+    String jsonStr = rawText;
+    if (crypto.isEncryptedBackup(rawText)) {
+      if (passphrase == null || passphrase.isEmpty) {
+        return const RestorePreview(
+          isValid: false,
+          schemaVersion: 0,
+          isSelective: false,
+          tableCounts: {},
+          warnings: [],
+          orphanCount: 0,
+          errorMessage: 'PASSWORD_REQUIRED',
+        );
+      }
+      jsonStr = await crypto.decryptBackup(rawText, passphrase);
+    }
+    final decoded = jsonDecode(jsonStr) as Map<String, dynamic>;
+    final vaultCount = (decoded['vault_files'] is Map) ? (decoded['vault_files'] as Map).length : 0;
+    final receiptCount = (decoded['receipt_files'] is Map) ? (decoded['receipt_files'] as Map).length : 0;
+    return BackupValidator.validate(
+      decoded,
+      vaultFileCount: vaultCount,
+      receiptFileCount: receiptCount,
+    );
+  }
+
+  /// Restores from raw backup bytes (compact binary `ITBOX_ENC_V1` `.enc`, `.zip`,
+  /// legacy JSON-envelope `.itbox.enc`, or legacy plaintext `.json`).
+  /// For `.zip` archives, restores raw `vault/`, `receipts/`, `custody/`, and `branding/`
+  /// binaries into the active organization's local storage directories and rebinds paths.
+  Future<void> restoreFromBackupBytes(
+    List<int> rawBytes, {
+    String? passphrase,
+    Set<String>? selectedTables,
+    bool restorePrefs = true,
+  }) async {
+    List<int> workingBytes = rawBytes;
+    if (BackupCryptoService.isBinaryEncryptedBytes(workingBytes)) {
+      if (passphrase == null || passphrase.isEmpty) {
+        throw const FormatException('Passphrase required to unlock encrypted backup.');
+      }
+      workingBytes = await BackupCryptoService.decryptBytes(
+        bytes: workingBytes,
+        password: passphrase,
+      );
+    }
+
+    if (BackupBuilder.isZipBytes(workingBytes)) {
+      final unpacked = BackupBuilder.unpackZipBytes(workingBytes);
+      final decoded = jsonDecode(unpacked.jsonStr) as Map<String, dynamic>;
+
+      // Restore branding logo if bundled
+      if (restorePrefs && unpacked.logoBytes != null && unpacked.logoBytes!.isNotEmpty) {
+        try {
+          final docs = await getApplicationDocumentsDirectory();
+          final safeOrg = CompanyService().activeOrganizationId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+          final ext = (unpacked.logoExt != null && unpacked.logoExt!.isNotEmpty)
+              ? unpacked.logoExt!
+              : 'png';
+          final dest = File(p.join(docs.path, 'company_logo_${safeOrg}_restored.$ext'));
+          await dest.writeAsBytes(unpacked.logoBytes!, flush: true);
+          await CompanyService().setCompanyLogo(dest.path);
+        } catch (_) {}
+      }
+
+      // Restore raw attachment folders into active organization storage
+      if (unpacked.vaultFiles.isNotEmpty) {
+        final vDir = await DocumentStorageService.vaultDir();
+        for (final entry in unpacked.vaultFiles.entries) {
+          final dest = File(p.join(vDir.path, p.basename(entry.key)));
+          await dest.writeAsBytes(entry.value, flush: true);
+        }
+        final rows = decoded['vault_documents'];
+        if (rows is List) {
+          for (final r in rows) {
+            if (r is Map && (r['file_path']?.toString().isNotEmpty ?? false)) {
+              r['file_path'] = p.join(vDir.path, p.basename(r['file_path'].toString()));
+            }
+          }
+        }
+      }
+
+      if (unpacked.receiptFiles.isNotEmpty) {
+        final rDir = await DocumentStorageService.receiptsDir();
+        for (final entry in unpacked.receiptFiles.entries) {
+          final dest = File(p.join(rDir.path, p.basename(entry.key)));
+          await dest.writeAsBytes(entry.value, flush: true);
+        }
+        final rows = decoded['expenses'];
+        if (rows is List) {
+          for (final r in rows) {
+            if (r is Map && (r['receipt_path']?.toString().isNotEmpty ?? false)) {
+              r['receipt_path'] = p.join(rDir.path, p.basename(r['receipt_path'].toString()));
+            }
+          }
+        }
+      }
+
+      if (unpacked.custodyFiles.isNotEmpty) {
+        final cDir = await DocumentStorageService.custodyDir();
+        for (final entry in unpacked.custodyFiles.entries) {
+          final dest = File(p.join(cDir.path, p.basename(entry.key)));
+          await dest.writeAsBytes(entry.value, flush: true);
+        }
+        final rows = decoded['custody_documents'];
+        if (rows is List) {
+          for (final r in rows) {
+            if (r is Map && (r['file_path']?.toString().isNotEmpty ?? false)) {
+              r['file_path'] = p.join(cDir.path, p.basename(r['file_path'].toString()));
+            }
+          }
+        }
+      }
+
+      final reboundJson = jsonEncode(decoded);
+      if (selectedTables != null && selectedTables.isNotEmpty) {
+        await importJsonSelective(
+          reboundJson,
+          selectedTables,
+          restorePrefs: restorePrefs,
+        );
+      } else {
+        await importJson(reboundJson);
+      }
+      return;
+    }
+
+    // Legacy JSON or JSON-envelope .itbox.enc fallback
+    final rawText = utf8.decode(workingBytes);
+    if (selectedTables != null && selectedTables.isNotEmpty) {
+      await importJsonSelective(
+        rawText,
+        selectedTables,
+        restorePrefs: restorePrefs,
+        passphrase: passphrase,
+      );
+    } else {
+      await importJson(rawText, passphrase: passphrase);
+    }
   }
 
   /// Inspects and validates a backup string (plaintext JSON or AES-encrypted envelope)
@@ -2659,7 +3145,9 @@ class DatabaseHelper extends ChangeNotifier {
         (SELECT COUNT(*) FROM vault_documents) AS vault_documents
     ''').getSingle();
 
-    return res.data.map((key, value) => MapEntry(key, value as int? ?? 0));
+    final counts = res.data.map((key, value) => MapEntry(key, value as int? ?? 0));
+    _cache['counts'] = counts;
+    return counts;
   }
 
   Stream<Map<String, int>> watchCounts() {

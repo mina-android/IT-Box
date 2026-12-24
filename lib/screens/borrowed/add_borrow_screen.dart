@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import '../../database/database_helper.dart';
 import '../../models/borrow_log.dart';
@@ -111,7 +111,7 @@ class _AddBorrowScreenState extends State<AddBorrowScreen> {
   }
 
   Future<void> _pickDate() async {
-    final picked = await showDatePicker(
+    final picked = await showTechnicalDatePickerSheet(
       context: context,
       initialDate: _outDate,
       firstDate: DateTime(2020),
@@ -124,7 +124,7 @@ class _AddBorrowScreenState extends State<AddBorrowScreen> {
 
   Future<void> _pickDueDate() async {
     final initial = _dueDate ?? _outDate.add(const Duration(days: 7));
-    final picked = await showDatePicker(
+    final picked = await showTechnicalDatePickerSheet(
       context: context,
       initialDate: initial,
       firstDate: _outDate,
@@ -136,7 +136,7 @@ class _AddBorrowScreenState extends State<AddBorrowScreen> {
   }
 
   Future<void> _pickReminderTime() async {
-    final picked = await showTimePicker(
+    final picked = await showTechnicalTimeWheelSheet(
       context: context,
       initialTime: _reminderTime,
     );
@@ -240,12 +240,11 @@ class _AddBorrowScreenState extends State<AddBorrowScreen> {
   }
 
   Future<void> _openEmployeePicker() async {
-    final picked = await showFintechEmployeePicker(
+    final picked = await showTechnicalEmployeePicker(
       context: context,
       employees: _employees,
       selectedEmployeeId: _selEmp?.id,
       title: 'Select Borrower (Employee)',
-      accentColor: AppColors.borrowed,
     );
     if (picked?.employee != null && mounted) {
       setState(() => _selEmp = picked!.employee);
@@ -257,7 +256,7 @@ class _AddBorrowScreenState extends State<AddBorrowScreen> {
 
     if (_deviceType == 'electronic') {
       List<Electronic> filtered = List.from(_availableEl);
-      final selected = await showFintechBottomSheet<Electronic>(
+      final selected = await showTechnicalBottomSheet<Electronic>(
         context: context,
         title: 'Select Electronic Device',
         child: StatefulBuilder(
@@ -307,24 +306,21 @@ class _AddBorrowScreenState extends State<AddBorrowScreen> {
                             shrinkWrap: true,
                             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                               crossAxisCount: 2,
-                              crossAxisSpacing: 10,
-                              mainAxisSpacing: 10,
-                              childAspectRatio: 1.4,
+                              crossAxisSpacing: 8,
+                              mainAxisSpacing: 8,
+                              childAspectRatio: 1.12,
                             ),
                             itemCount: filtered.length,
                             itemBuilder: (_, i) {
                               final dev = filtered[i];
                               final isSel = _selEl?.id == dev.id;
-                              return InventoryGridCard(
-                                selected: isSel,
-                                leading: const IconBox(
-                                  icon: Icons.devices_rounded,
-                                  color: AppColors.electronicColor,
-                                  size: 34,
-                                ),
+                              return TechnicalGridCard(
+                                tag: '#${dev.deviceNumber}',
                                 title: dev.deviceName,
-                                subtitle: '# ${dev.deviceNumber}',
-                                extra: dev.details.isNotEmpty ? dev.details : null,
+                                spec: dev.details.isNotEmpty ? dev.details : null,
+                                footer: 'Electronic',
+                                selected: isSel,
+                                selectionMode: isSel,
                                 onTap: () => Navigator.pop(ctx, dev),
                               );
                             },
@@ -341,7 +337,7 @@ class _AddBorrowScreenState extends State<AddBorrowScreen> {
       }
     } else {
       List<MiFi> filtered = List.from(_availableMi);
-      final selected = await showFintechBottomSheet<MiFi>(
+      final selected = await showTechnicalBottomSheet<MiFi>(
         context: context,
         title: 'Select MiFi Device',
         child: StatefulBuilder(
@@ -392,24 +388,21 @@ class _AddBorrowScreenState extends State<AddBorrowScreen> {
                             shrinkWrap: true,
                             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                               crossAxisCount: 2,
-                              crossAxisSpacing: 10,
-                              mainAxisSpacing: 10,
-                              childAspectRatio: 1.4,
+                              crossAxisSpacing: 8,
+                              mainAxisSpacing: 8,
+                              childAspectRatio: 1.12,
                             ),
                             itemCount: filtered.length,
                             itemBuilder: (_, i) {
                               final m = filtered[i];
                               final isSel = _selMi?.id == m.id;
-                              return InventoryGridCard(
-                                selected: isSel,
-                                leading: const IconBox(
-                                  icon: Icons.wifi_tethering_rounded,
-                                  color: Color(0xFF0EA5E9),
-                                  size: 34,
-                                ),
+                              return TechnicalGridCard(
+                                tag: '#${m.deviceNumber}',
                                 title: m.model,
-                                subtitle: '# ${m.deviceNumber}',
-                                extra: m.tag.isNotEmpty ? m.tag : (m.quota.isNotEmpty ? m.quota : null),
+                                spec: m.quota.isNotEmpty ? m.quota : null,
+                                footer: m.tag.isNotEmpty ? m.tag : 'MiFi',
+                                selected: isSel,
+                                selectionMode: isSel,
                                 onTap: () => Navigator.pop(ctx, m),
                               );
                             },
@@ -447,9 +440,8 @@ class _AddBorrowScreenState extends State<AddBorrowScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     return Scaffold(
-      appBar: FintechAppBar(
+      appBar: TechnicalAppBar(
         title: widget.logToEdit != null ? 'Edit Borrow Entry' : 'New Borrow Entry',
       ),
       body: _loading
@@ -457,7 +449,7 @@ class _AddBorrowScreenState extends State<AddBorrowScreen> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
               children: [
-                FintechGroupedCard(
+                TechnicalSectionCard(
                   title: 'Device Selection',
                   icon: Icons.devices_other_rounded,
                   children: [
@@ -466,7 +458,7 @@ class _AddBorrowScreenState extends State<AddBorrowScreen> {
                     Container(
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
-                        color: isDark ? AppColors.darkSurface : const Color(0xFFF1F5F9),
+                        color: TechnicalPalette.of(context).raised,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Row(
@@ -488,9 +480,7 @@ class _AddBorrowScreenState extends State<AddBorrowScreen> {
                                       ? AppColors.cardSurface(context)
                                       : Colors.transparent,
                                   borderRadius: BorderRadius.circular(10),
-                                  boxShadow: _deviceType == 'electronic'
-                                      ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4, offset: const Offset(0, 2))]
-                                      : null,
+                                  
                                 ),
                                 child: Center(
                                   child: Row(
@@ -505,7 +495,7 @@ class _AddBorrowScreenState extends State<AddBorrowScreen> {
                                       Text(
                                         'Electronic',
                                         style: TextStyle(
-                                          fontWeight: _deviceType == 'electronic' ? FontWeight.w700 : FontWeight.w500,
+                                          fontWeight: _deviceType == 'electronic' ? FontWeight.w500 : FontWeight.w500,
                                           color: _deviceType == 'electronic' ? theme.colorScheme.onSurface : theme.colorScheme.onSurface.withValues(alpha: 0.6),
                                           fontSize: 13,
                                         ),
@@ -533,9 +523,7 @@ class _AddBorrowScreenState extends State<AddBorrowScreen> {
                                       ? AppColors.cardSurface(context)
                                       : Colors.transparent,
                                   borderRadius: BorderRadius.circular(10),
-                                  boxShadow: _deviceType == 'mifi'
-                                      ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4, offset: const Offset(0, 2))]
-                                      : null,
+                                  
                                 ),
                                 child: Center(
                                   child: Row(
@@ -550,7 +538,7 @@ class _AddBorrowScreenState extends State<AddBorrowScreen> {
                                       Text(
                                         'MiFi',
                                         style: TextStyle(
-                                          fontWeight: _deviceType == 'mifi' ? FontWeight.w700 : FontWeight.w500,
+                                          fontWeight: _deviceType == 'mifi' ? FontWeight.w500 : FontWeight.w500,
                                           color: _deviceType == 'mifi' ? theme.colorScheme.onSurface : theme.colorScheme.onSurface.withValues(alpha: 0.6),
                                           fontSize: 13,
                                         ),
@@ -583,7 +571,7 @@ class _AddBorrowScreenState extends State<AddBorrowScreen> {
                                   ? '${_selEl!.deviceName} (${_selEl!.deviceNumber})'
                                   : 'Tap to browse available devices...',
                               style: TextStyle(
-                                fontWeight: _selEl != null ? FontWeight.w700 : FontWeight.normal,
+                                fontWeight: _selEl != null ? FontWeight.w500 : FontWeight.normal,
                                 color: _selEl != null
                                     ? theme.colorScheme.onSurface
                                     : theme.colorScheme.onSurface.withValues(alpha: 0.4),
@@ -609,7 +597,7 @@ class _AddBorrowScreenState extends State<AddBorrowScreen> {
                                   ? '${_selMi!.model} (${_selMi!.deviceNumber})'
                                   : 'Tap to browse available MiFis...',
                               style: TextStyle(
-                                fontWeight: _selMi != null ? FontWeight.w700 : FontWeight.normal,
+                                fontWeight: _selMi != null ? FontWeight.w500 : FontWeight.normal,
                                 color: _selMi != null
                                     ? theme.colorScheme.onSurface
                                     : theme.colorScheme.onSurface.withValues(alpha: 0.4),
@@ -621,7 +609,7 @@ class _AddBorrowScreenState extends State<AddBorrowScreen> {
                   ],
                 ),
                 const SizedBox(height: 14),
-                FintechGroupedCard(
+                TechnicalSectionCard(
                   title: 'Borrower Details',
                   icon: Icons.person_outline_rounded,
                   children: [
@@ -644,7 +632,7 @@ class _AddBorrowScreenState extends State<AddBorrowScreen> {
                                     : _selEmp!.name)
                                 : 'Tap to search employee directory...',
                             style: TextStyle(
-                              fontWeight: _selEmp != null ? FontWeight.w700 : FontWeight.normal,
+                              fontWeight: _selEmp != null ? FontWeight.w500 : FontWeight.normal,
                               color: _selEmp != null
                                   ? theme.colorScheme.onSurface
                                   : theme.colorScheme.onSurface.withValues(alpha: 0.4),
@@ -675,7 +663,7 @@ class _AddBorrowScreenState extends State<AddBorrowScreen> {
                   ],
                 ),
                 const SizedBox(height: 14),
-                FintechGroupedCard(
+                TechnicalSectionCard(
                   title: 'Schedule & Alerts',
                   icon: Icons.calendar_today_rounded,
                   children: [
@@ -747,18 +735,14 @@ class _AddBorrowScreenState extends State<AddBorrowScreen> {
                       ? null
                       : _save,
                   icon: _saving
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: TechnicalPalette.of(context).primaryOnFill))
                       : const Icon(Icons.check_circle_outline, size: 20),
                   label: Text(
                     widget.logToEdit != null ? 'Update Borrow' : 'Borrow Device',
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                    style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.borrowed,
-                    foregroundColor: Colors.white,
                     minimumSize: const Size.fromHeight(52),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    elevation: 0,
                   ),
                 ),
               ],

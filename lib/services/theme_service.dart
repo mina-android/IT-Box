@@ -1,37 +1,46 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../theme/app_theme.dart';
 
 class ThemeService extends ChangeNotifier {
   static final ThemeService _instance = ThemeService._internal();
   factory ThemeService() => _instance;
   ThemeService._internal();
 
-  String _themeMode = 'dark'; // system|light|dark
-  String _themeSeed = 'violet';
-  String _appFont = 'default';
+  String _themeMode = 'dark'; // system | light | dark
+  String _neutralRamp = 'graphite'; // graphite | ink | warm
+  String _appFont = 'space_grotesk';
   bool _amoledSurfaces = false;
-  bool _dynamicColorEnabled = false;
 
   String get themeMode => _themeMode;
-  String get themeSeed => _themeSeed;
+  String get neutralRamp => _neutralRamp;
   String get appFont => _appFont;
   bool get amoledSurfaces => _amoledSurfaces;
-  bool get dynamicColorEnabled => _dynamicColorEnabled;
+
+  // Backward-compatible aliases so legacy backup/restore code stays unbroken.
+  String get themeSeed => _neutralRamp;
+  bool get dynamicColorEnabled => false;
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
 
-    // Legacy mapping (just in case)
     if (!prefs.containsKey('themeMode') && prefs.containsKey('dark_mode')) {
       _themeMode = (prefs.getBool('dark_mode') ?? true) ? 'dark' : 'light';
     } else {
       _themeMode = prefs.getString('themeMode') ?? 'dark';
     }
 
-    _themeSeed = prefs.getString('themeSeed') ?? 'violet';
-    _appFont = prefs.getString('appFont') ?? 'default';
+    final storedRamp = prefs.getString('neutralRamp') ?? prefs.getString('themeSeed') ?? 'graphite';
+    _neutralRamp = kValidNeutralRamps.contains(storedRamp) ? storedRamp : 'graphite';
+
+    final storedFont = prefs.getString('appFont');
+    if (storedFont == null || storedFont.isEmpty) {
+      _appFont = 'space_grotesk';
+    } else {
+      _appFont = storedFont;
+    }
+
     _amoledSurfaces = prefs.getBool('amoledSurfaces') ?? false;
-    _dynamicColorEnabled = prefs.getBool('dynamicColorEnabled') ?? false;
     notifyListeners();
   }
 
@@ -42,9 +51,12 @@ class ThemeService extends ChangeNotifier {
         _themeMode = value as String;
         await prefs.setString('themeMode', _themeMode);
         break;
+      case 'neutralRamp':
       case 'themeSeed':
-        _themeSeed = value as String;
-        await prefs.setString('themeSeed', _themeSeed);
+        final candidate = (value as String?) ?? 'graphite';
+        _neutralRamp = kValidNeutralRamps.contains(candidate) ? candidate : 'graphite';
+        await prefs.setString('neutralRamp', _neutralRamp);
+        await prefs.setString('themeSeed', _neutralRamp);
         break;
       case 'appFont':
         _appFont = value as String;
@@ -55,8 +67,8 @@ class ThemeService extends ChangeNotifier {
         await prefs.setBool('amoledSurfaces', _amoledSurfaces);
         break;
       case 'dynamicColorEnabled':
-        _dynamicColorEnabled = value as bool;
-        await prefs.setBool('dynamicColorEnabled', _dynamicColorEnabled);
+        // Dynamic system color is intentionally retired in favor of curated monochrome ramps.
+        await prefs.setBool('dynamicColorEnabled', false);
         break;
     }
     notifyListeners();

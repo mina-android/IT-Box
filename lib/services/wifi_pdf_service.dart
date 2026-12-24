@@ -1,6 +1,6 @@
 // lib/services/wifi_pdf_service.dart
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -166,7 +166,7 @@ class WifiPdfService {
       padding: const pw.EdgeInsets.symmetric(vertical: 6),
       child: pw.Row(
         children: [
-          pw.Text('✂', style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey600)),
+          pw.Text('---', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600)),
           pw.Expanded(
             child: pw.Container(
               margin: const pw.EdgeInsets.symmetric(horizontal: 6),
@@ -182,7 +182,7 @@ class WifiPdfService {
               ),
             ),
           ),
-          pw.Text('✂', style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey600)),
+          pw.Text('---', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600)),
         ],
       ),
     );
