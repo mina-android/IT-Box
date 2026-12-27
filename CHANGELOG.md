@@ -44,7 +44,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
   - Added `UnfocusNavigatorObserver` to `MaterialApp.navigatorObservers` to unfocus on `didPush`, `didPop` (+ post-frame), `didReplace`, and `didRemove`.
   - Added `onTapOutside` unfocusing on all search `TextField`s and explicit unfocus before opening bottom sheets/dialogs.
 - **PDF Helvetica Non-ASCII Glyph Fix (`custody_pdf_service.dart`, `executive_health_pdf_service.dart`, `pdf_report_service.dart`, `wifi_pdf_service.dart`)**:
-  - Replaced unsupported `•` before `Date:` in Custody PDFs with ASCII `|`, `—` em-dashes with `-`, and `✂` with `---`.
+  - Replaced unsupported `•` before `Date:` in Custody PDFs with ASCII `|`, `—` em-dashes with `-`, and `` with `---`.
 - **Sequential Custody Document Numbers (`database_helper.dart`, `custody_document.dart`, `custody_pdf_service.dart`, `custody_document_form_screen.dart`, `laptops_screen.dart`, `borrowed_screen.dart`, `qr_payload_service.dart`)**:
   - Switched custody document numbering to sequential per-organization format (`CUS-0001`, `CUS-0002`, ...) computed from `DatabaseHelper.getNextCustodySequenceNumber()`.
   - Passed a single generated `documentNumber` into both `generateCustodyPdf` and `archiveGeneratedSlip` on Laptops and Borrows, updated bulk laptop PDF generation to increment sequentially per page, wired custom default agreement text into `CustodyDocumentFormScreen`, and updated `QrPayloadService._custodyDocNumRegex` to match both sequential and legacy formats.
